@@ -39,10 +39,11 @@ function normalizeList(value: unknown): TaxonomyItem[] {
   return value
     .map((raw): TaxonomyItem | null => {
       if (!raw || typeof raw !== "object") return null;
-      const r = raw as { id?: unknown; label?: { vi?: unknown; en?: unknown } };
+      const r = raw as { id?: unknown; code?: unknown; label?: { vi?: unknown; en?: unknown } };
       if (typeof r.id !== "string" || !r.id) return null;
       return {
         id: r.id,
+        ...(typeof r.code === "string" && r.code ? { code: r.code } : {}),
         label: {
           vi: typeof r.label?.vi === "string" ? r.label.vi : "",
           en: typeof r.label?.en === "string" ? r.label.en : "",
@@ -78,11 +79,16 @@ type TaxonomyValue = {
   ready: boolean;
   taxonomies: Taxonomies;
   customGroups: CustomGroup[];
+  /**
+   * Education levels (Danh mục > Trình độ học vấn), for the apply form's education question.
+   * Kept apart from `taxonomies` so they do not appear in job filters or search suggestions.
+   */
+  educations: TaxonomyItem[];
 };
 
 const TaxonomyContext = createContext<TaxonomyValue | null>(null);
 
-type State = { taxonomies: Taxonomies; customGroups: CustomGroup[] };
+type State = { taxonomies: Taxonomies; customGroups: CustomGroup[]; educations: TaxonomyItem[] };
 
 export function TaxonomyProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -95,6 +101,7 @@ export function TaxonomyProvider({ children }: { children: ReactNode }) {
       locations: [],
     },
     customGroups: [],
+    educations: [],
   }));
 
   // Tải danh mục từ API công khai; không có fallback — danh sách rỗng nếu API không khả dụng.
@@ -106,7 +113,12 @@ export function TaxonomyProvider({ children }: { children: ReactNode }) {
         const body = (await response.json()) as {
           success: boolean;
           data?: {
-            taxonomies?: Partial<Record<"department" | "workType" | "salary" | "experience" | "location", { id: string; label: Localized }[]>>;
+            taxonomies?: Partial<
+              Record<
+                "department" | "workType" | "salary" | "experience" | "location" | "education",
+                { id: string; code?: string; label: Localized }[]
+              >
+            >;
             customGroups?: { key: string; label: Localized; items: { id: string; label: Localized }[] }[];
           };
           error?: string;
@@ -125,6 +137,7 @@ export function TaxonomyProvider({ children }: { children: ReactNode }) {
             label: group.label,
             items: normalizeList(group.items),
           })),
+          educations: normalizeList(body.data.taxonomies?.education).filter((item) => item.code),
         });
       } catch {
         /* API không khả dụng — giữ danh sách rỗng */
@@ -142,6 +155,7 @@ export function TaxonomyProvider({ children }: { children: ReactNode }) {
       ready,
       taxonomies: state.taxonomies,
       customGroups: state.customGroups,
+      educations: state.educations,
     }),
     [ready, state],
   );

@@ -147,6 +147,25 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
       answers[check.id] = parsed;
     }
 
+    // Education questions: the answer is the code of an education level in Danh mục.
+    for (const field of formFields) {
+      if (field.type !== "education" || field.hidden) continue;
+      const raw = answers[field.id];
+      const code = typeof raw === "string" ? raw.trim() : "";
+      if (!code) {
+        delete answers[field.id];
+        continue;
+      }
+      const level = await db.taxonomy.findFirst({
+        where: { type: "education", code, isdelete: false },
+        select: { id: true },
+      });
+      if (!level) {
+        return res.status(400).json({ success: false, error: "Unknown education level", field: field.id });
+      }
+      answers[field.id] = code;
+    }
+
     const job = await db.job.findFirst({
       where: { id: jobId, isdelete: false, status: "OPEN" },
       select: { id: true },

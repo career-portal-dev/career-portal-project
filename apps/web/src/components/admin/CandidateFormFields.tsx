@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { DynamicField } from "@/data/jobs";
 import { fromDynamicField, useFormConfig, type FormField } from "@/lib/form-config";
 import { useI18n } from "@/lib/i18n";
+import { useTaxonomies } from "@/lib/taxonomy-store";
 
 type Answers = Record<string, string | boolean>;
 
@@ -47,6 +48,7 @@ export function CandidateFormFields({
 }) {
   const { tr } = useI18n();
   const { formConfig } = useFormConfig();
+  const { educations } = useTaxonomies();
 
   // Same as the apply page: role questions join the section that includes job fields.
   // Hidden fields are still listed when the candidate answered them (e.g. before hiding).
@@ -61,6 +63,10 @@ export function CandidateFormFields({
   const textOf = (field: FormField): string => {
     const raw = answers?.[field.id];
     const text = typeof raw === "string" ? raw.trim() : "";
+    if (field.type === "education" && text) {
+      const item = educations.find((entry) => entry.code === text);
+      return item ? `${tr(item.label)} (${text})` : text;
+    }
     if ((field.type === "select" || field.type === "radio") && text) {
       const option = field.options?.find((item) => item.en === text || item.vi === text);
       return option ? tr(option) : text;

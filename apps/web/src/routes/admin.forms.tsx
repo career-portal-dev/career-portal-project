@@ -126,6 +126,10 @@ const copy = {
   requiredAlways: { vi: "Luôn bắt buộc", en: "Always required" },
   optionalFixed: { vi: "Không bắt buộc", en: "Optional" },
   hiddenBadge: { vi: "Đang ẩn", en: "Hidden" },
+  educationSource: {
+    vi: "Danh sách lựa chọn lấy trực tiếp từ Danh mục > Trình độ học vấn. Ứng viên chọn một mục; hệ thống lưu Mã của mục đó.",
+    en: "The choices come straight from Catalogues > Education levels. Candidates pick one; its code is stored.",
+  },
   sectionHasLocked: {
     vi: "Phần này chứa trường cố định nên không xóa được.",
     en: "This section holds a fixed field, so it cannot be deleted.",
@@ -243,10 +247,17 @@ function FieldEditor({
             </div>
           </div>
 
+          {field.type === "education" && (
+            <p className="rounded-md border border-dashed border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+              {tr(copy.educationSource)}
+            </p>
+          )}
+
           {field.type !== "checkbox" &&
             field.type !== "file" &&
             field.type !== "select" &&
-            field.type !== "radio" && (
+            field.type !== "radio" &&
+            field.type !== "education" && (
             <LocalizedInput
               label={tr(copy.placeholder)}
               value={field.placeholder ?? { vi: "", en: "" }}

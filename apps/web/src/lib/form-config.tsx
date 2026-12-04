@@ -21,6 +21,7 @@ export const fieldTypes = [
   "number",
   "select",
   "radio",
+  "education",
   "checkbox",
   "file",
 ] as const;
@@ -35,6 +36,7 @@ export const fieldTypeLabels: Record<FieldType, Localized> = {
   number: { vi: "Số", en: "Number" },
   select: { vi: "Danh sách chọn", en: "Dropdown" },
   radio: { vi: "Chọn một (radio)", en: "Single choice (radio)" },
+  education: { vi: "Trình độ học vấn", en: "Education level" },
   checkbox: { vi: "Ô đánh dấu", en: "Checkbox" },
   file: { vi: "Tải tệp lên", en: "File upload" },
 };

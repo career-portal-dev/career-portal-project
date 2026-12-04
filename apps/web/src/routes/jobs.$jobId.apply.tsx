@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveFormSections, useFormConfig, type FormField } from "@/lib/form-config";
+import { useTaxonomies } from "@/lib/taxonomy-store";
 import { useI18n } from "@/lib/i18n";
 import { fetchPublicJob, submitJobApplication, type JobApplicationPayload } from "@/services/jobs.api";
 import { ApiError } from "@/lib/api/request";
@@ -44,6 +45,7 @@ function ApplyPage() {
   const { job } = Route.useLoaderData();
   const { t, tr } = useI18n();
   const { formConfig } = useFormConfig();
+  const { educations } = useTaxonomies();
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const [files, setFiles] = useState<Record<string, File | null>>({});
@@ -254,6 +256,22 @@ function ApplyPage() {
               </label>
             ))}
           </RadioGroup>
+        ) : field.type === "education" ? (
+          // Education levels from Danh mục; the stored value is the item code (e.g. ED6).
+          <Select value={value} onValueChange={setValue} required={field.required}>
+            <SelectTrigger id={field.id}>
+              <SelectValue
+                placeholder={tr({ vi: "Chọn trình độ học vấn", en: "Select your education level" })}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {educations.map((item) => (
+                <SelectItem key={item.id} value={item.code!}>
+                  {tr(item.label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : field.type === "select" ? (
           <Select value={value} onValueChange={setValue} required={field.required}>
             <SelectTrigger id={field.id}>
@@ -448,6 +466,20 @@ function ApplyPage() {
                   vi: "Nhập số năm kinh nghiệm từ 0 đến 60, ví dụ 0, 0.5, 1, 2.",
                   en: "Enter years of experience from 0 to 60, e.g. 0, 0.5, 1, 2.",
                 }),
+        }));
+        return;
+      }
+      const educationField =
+        error instanceof ApiError && error.status === 400
+          ? allFields.find((field) => field.type === "education" && field.id === error.field)
+          : undefined;
+      if (educationField) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [educationField.id]: tr({
+            vi: "Trình độ học vấn không hợp lệ, vui lòng chọn lại.",
+            en: "Invalid education level, please choose again.",
+          }),
         }));
         return;
       }

@@ -16,9 +16,11 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Job } from "@/data/jobs";
 import { resolveFormSections, type FormConfig, type FormField } from "@/lib/form-config";
 import { useI18n } from "@/lib/i18n";
+import { useTaxonomies } from "@/lib/taxonomy-store";
 
 export function FormPreview({ config, job }: { config: FormConfig; job: Job }) {
   const { tr } = useI18n();
+  const { educations } = useTaxonomies();
   const sections = resolveFormSections(config, job);
 
   const renderField = (field: FormField) => {
@@ -79,6 +81,21 @@ export function FormPreview({ config, job }: { config: FormConfig; job: Job }) {
               </label>
             ))}
           </RadioGroup>
+        ) : field.type === "education" ? (
+          <Select disabled>
+            <SelectTrigger id={`preview-${field.id}`}>
+              <SelectValue
+                placeholder={tr({ vi: "Chọn trình độ học vấn", en: "Select your education level" })}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {educations.map((item) => (
+                <SelectItem key={item.id} value={item.code!}>
+                  {tr(item.label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : field.type === "select" ? (
           <Select disabled>
             <SelectTrigger id={`preview-${field.id}`}>
