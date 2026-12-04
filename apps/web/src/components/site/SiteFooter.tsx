@@ -40,8 +40,13 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-surface">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <BrandMark size={34} />
+          <div className="flex items-center gap-3">
+            {/* Same size and fit as the header logo (SiteHeader). */}
+            <BrandMark
+              size={44}
+              fit="auto"
+              className="max-w-[140px] mix-blend-multiply sm:max-w-[180px] dark:mix-blend-normal"
+            />
             <p className="font-display text-lg font-semibold">{brand}</p>
           </div>
           {intro && (
