@@ -7,9 +7,21 @@ const BASE = "/api/admin/taxonomies";
 type ApiItem = { id: string; code: string; type: string; label: Localized; usageCount?: number };
 type ApiGroup = { key: string; label: Localized; items: ApiItem[] };
 type ApiResult = {
-  taxonomies: Record<"department" | "workType" | "salary" | "experience" | "location", ApiItem[]>;
+  taxonomies: Partial<
+    Record<
+      "department" | "workType" | "salary" | "experience" | "location" | "education" | "position",
+      ApiItem[]
+    >
+  >;
   customGroups: ApiGroup[];
 };
+
+/**
+ * Catalogues managed in the admin area: the public ones (Taxonomies) plus groups only used
+ * in the admin and for HRIS mapping (education levels, positions).
+ */
+export type AdminTaxonomyKey = keyof Taxonomies | "educations" | "positions";
+export type AdminTaxonomies = Record<AdminTaxonomyKey, TaxonomyItem[]>;
 
 async function request<T>(input: string, init?: RequestInit): Promise<T> {
   return apiRequest<T>(input, init);
@@ -26,9 +38,14 @@ const TYPE_BY_GROUP_KEY: Record<string, string> = {
   salaries: "salary",
   experiences: "experience",
   locations: "location",
+  educations: "education",
+  positions: "position",
 };
 
-export async function fetchAdminTaxonomies(): Promise<{ taxonomies: Taxonomies; customGroups: CustomGroup[] }> {
+export async function fetchAdminTaxonomies(): Promise<{
+  taxonomies: AdminTaxonomies;
+  customGroups: CustomGroup[];
+}> {
   const result = await request<ApiResult>(BASE);
   return {
     taxonomies: {
@@ -37,6 +54,8 @@ export async function fetchAdminTaxonomies(): Promise<{ taxonomies: Taxonomies; 
       salaries: (result.taxonomies.salary ?? []).map(mapItem),
       experiences: (result.taxonomies.experience ?? []).map(mapItem),
       locations: (result.taxonomies.location ?? []).map(mapItem),
+      educations: (result.taxonomies.education ?? []).map(mapItem),
+      positions: (result.taxonomies.position ?? []).map(mapItem),
     },
     customGroups: (result.customGroups ?? []).map((group) => ({
       key: group.key,
@@ -101,7 +120,10 @@ export async function deleteCustomGroup(key: string): Promise<void> {
   await request<null>(`${BASE}/groups/${encodeURIComponent(key)}`, { method: "DELETE" });
 }
 
-export async function resetTaxonomies(): Promise<{ taxonomies: Taxonomies; customGroups: CustomGroup[] }> {
+export async function resetTaxonomies(): Promise<{
+  taxonomies: AdminTaxonomies;
+  customGroups: CustomGroup[];
+}> {
   await request<ApiResult>(`${BASE}/reset`, { method: "POST" });
   return fetchAdminTaxonomies();
 }

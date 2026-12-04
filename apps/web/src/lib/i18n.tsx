@@ -504,6 +504,8 @@ const dict = {
   "taxonomy.salaries": { vi: "Mức lương", en: "Salary ranges" },
   "taxonomy.experiences": { vi: "Kinh nghiệm", en: "Experience levels" },
   "taxonomy.locations": { vi: "Nơi làm việc", en: "Work locations" },
+  "taxonomy.educations": { vi: "Trình độ học vấn", en: "Education levels" },
+  "taxonomy.positions": { vi: "Vị trí", en: "Positions" },
   "taxonomy.add": { vi: "Thêm mục", en: "Add item" },
   "taxonomy.empty": { vi: "Chưa có mục nào.", en: "No items yet." },
   "taxonomy.usage": { vi: "tin đang dùng", en: "postings use this" },

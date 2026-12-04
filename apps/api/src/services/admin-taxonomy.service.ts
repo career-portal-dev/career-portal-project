@@ -2,7 +2,14 @@ import { db } from "@career-portal/database";
 import { BaseService, readLocalized, slugify as baseSlugify, softDeleteData } from "./base.service";
 
 export type Localized = { vi: string; en: string };
-export type TaxonomyType = "department" | "workType" | "salary" | "experience" | "location";
+export type TaxonomyType =
+  | "department"
+  | "workType"
+  | "salary"
+  | "experience"
+  | "location"
+  | "education"
+  | "position";
 export type TaxonomyItemDto = { id: string; code: string; type: string; label: Localized; usageCount?: number };
 export type CustomGroupDto = { key: string; label: Localized; items: TaxonomyItemDto[] };
 export type TaxonomyResult = {
@@ -12,7 +19,15 @@ export type TaxonomyResult = {
 
 type DefaultItem = { code: string; label: Localized };
 
-const BUILT_IN_TYPES: TaxonomyType[] = ["department", "workType", "salary", "experience", "location"];
+const BUILT_IN_TYPES: TaxonomyType[] = [
+  "department",
+  "workType",
+  "salary",
+  "experience",
+  "location",
+  "education",
+  "position",
+];
 const DEFAULTS: Record<TaxonomyType, DefaultItem[]> = {
   department: [
     { code: "engineering", label: { vi: "Công nghệ", en: "Engineering" } },
@@ -51,6 +66,9 @@ const DEFAULTS: Record<TaxonomyType, DefaultItem[]> = {
     { code: "danang", label: { vi: "Đà Nẵng", en: "Da Nang" } },
     { code: "remote-vn", label: { vi: "Toàn quốc / Từ xa", en: "Nationwide / Remote" } },
   ],
+  // Education levels and positions start empty: admins enter them with their HRIS codes.
+  education: [],
+  position: [],
 };
 
 function localized(value: unknown): Localized {
@@ -91,7 +109,15 @@ function normalizeCode(value: string): string {
 }
 
 function emptyTaxonomies(): Record<TaxonomyType, TaxonomyItemDto[]> {
-  return { department: [], workType: [], salary: [], experience: [], location: [] };
+  return {
+    department: [],
+    workType: [],
+    salary: [],
+    experience: [],
+    location: [],
+    education: [],
+    position: [],
+  };
 }
 
 export class AdminTaxonomyService extends BaseService {

@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/api/request";
 import { useI18n, type Localized, type TranslationKey } from "@/lib/i18n";
-import { type Taxonomies, type TaxonomyItem, type TaxonomyKey } from "@/lib/taxonomy-store";
+import { type TaxonomyItem } from "@/lib/taxonomy-store";
 import {
+  type AdminTaxonomies,
+  type AdminTaxonomyKey,
   createTaxonomyItem,
   deleteTaxonomyItem,
   fetchAdminTaxonomies,
@@ -32,13 +34,19 @@ export const Route = createFileRoute("/admin/taxonomies")({
   component: AdminTaxonomiesPage,
 });
 
-const builtInGroups: { key: TaxonomyKey; label: TranslationKey; field: keyof Job }[] = [
-  { key: "departments", label: "taxonomy.departments", field: "department" },
-  { key: "workTypes", label: "taxonomy.workTypes", field: "workType" },
-  { key: "salaries", label: "taxonomy.salaries", field: "salary" },
-  { key: "experiences", label: "taxonomy.experiences", field: "experience" },
-  { key: "locations", label: "taxonomy.locations", field: "locations" },
+/** `usedByJobs`: job postings reference the group, so each item shows its usage count. */
+const builtInGroups: { key: AdminTaxonomyKey; label: TranslationKey; usedByJobs: boolean }[] = [
+  { key: "departments", label: "taxonomy.departments", usedByJobs: true },
+  { key: "workTypes", label: "taxonomy.workTypes", usedByJobs: true },
+  { key: "salaries", label: "taxonomy.salaries", usedByJobs: true },
+  { key: "experiences", label: "taxonomy.experiences", usedByJobs: true },
+  { key: "locations", label: "taxonomy.locations", usedByJobs: true },
+  { key: "educations", label: "taxonomy.educations", usedByJobs: false },
+  { key: "positions", label: "taxonomy.positions", usedByJobs: false },
 ];
+
+type Taxonomies = AdminTaxonomies;
+type TaxonomyKey = AdminTaxonomyKey;
 
 /** Same rule as the API: letters, digits, ".", "_" and "-", starting with a letter or digit. */
 const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -62,6 +70,8 @@ function AdminTaxonomiesPage() {
     salaries: [],
     experiences: [],
     locations: [],
+    educations: [],
+    positions: [],
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -193,7 +203,7 @@ function AdminTaxonomiesPage() {
   const groups = builtInGroups.map((group) => ({
     key: group.key,
     title: t(group.label),
-    field: group.field,
+    usedByJobs: group.usedByJobs,
     items: taxonomies[group.key],
   }));
 
@@ -209,7 +219,7 @@ function AdminTaxonomiesPage() {
         </div>
       )}
       {!isLoading && groups.length > 0 && <Tabs value={activeGroup} onValueChange={setActiveGroup}>
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-5">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-7">
           {groups.map((group) => (
             <TabsTrigger key={group.key} value={group.key} className="min-w-0 truncate">
               {group.title}
@@ -281,7 +291,7 @@ function AdminTaxonomiesPage() {
                         </div>
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="text-xs text-muted-foreground">
-                            {group.field ? `${used} ${t("taxonomy.usage")}` : ""}
+                            {group.usedByJobs ? `${used} ${t("taxonomy.usage")}` : ""}
                           </span>
                           <div className="flex gap-1">
                             <Button
