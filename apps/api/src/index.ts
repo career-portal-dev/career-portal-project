@@ -147,7 +147,9 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
       answers[check.id] = parsed;
     }
 
-    // Education questions: the answer is the code of an education level in Danh mục.
+    // Education questions: the answer is the code of an education level in Danh mục. The
+    // first answered one is also stored in candidates.educationId.
+    let educationId: string | null = null;
     for (const field of formFields) {
       if (field.type !== "education" || field.hidden) continue;
       const raw = answers[field.id];
@@ -164,6 +166,7 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
         return res.status(400).json({ success: false, error: "Unknown education level", field: field.id });
       }
       answers[field.id] = code;
+      educationId ??= level.id;
     }
 
     const job = await db.job.findFirst({
@@ -221,6 +224,7 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
             ? { experienceYears: answers[EXPERIENCE_YEARS_FIELD_ID] }
             : {}),
           gender: parseGender(answers[GENDER_FIELD_ID]),
+          educationId,
           usercreate_at: "candidate_public",
         },
       });

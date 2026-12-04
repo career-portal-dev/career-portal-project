@@ -61,6 +61,12 @@ export interface AdminCandidateListItem {
   experienceYears: number;
   /** HRIS `Gender` enum value; null when not given. */
   gender: "Male" | "Female" | null;
+  /** Education level chosen on the apply form (taxonomy id); null when not given. */
+  educationId: string | null;
+  /** Its current code in Danh mục > Trình độ học vấn (e.g. ED6), for HRIS. */
+  educationCode: string | null;
+  /** Its name; empty when not given. */
+  education: AdminCandidateLocalizedText;
   highlights: AdminCandidateLocalizedText[];
   notes: AdminCandidateNote[];
   /** Answers submitted on the apply form, keyed by form field id. */

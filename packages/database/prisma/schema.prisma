@@ -62,6 +62,7 @@ model Taxonomy {
   salaryJobs     Job[]  @relation("JobSalary")
   experienceJobs Job[]  @relation("JobExperience")
   candidateExperiences Candidate[] @relation("CandidateExperience")
+  candidateEducations Candidate[] @relation("CandidateEducation")
 
   @@index([type])
   @@map("taxonomies")
@@ -162,9 +163,13 @@ model Candidate {
   job             Job?           @relation(fields: [jobId], references: [id])
   candidateUser   User?          @relation(fields: [candidateUserId], references: [id])
   experienceTaxonomy Taxonomy?   @relation("CandidateExperience", fields: [experienceId], references: [id])
+  /// Education level from the apply form (Danh mục > Trình độ học vấn); null when not given.
+  educationId     String?
+  educationTaxonomy Taxonomy?    @relation("CandidateEducation", fields: [educationId], references: [id])
 
   @@index([jobId])
   @@index([experienceId])
+  @@index([educationId])
   @@index([email])
   @@index([status])
   @@index([hiredAt])

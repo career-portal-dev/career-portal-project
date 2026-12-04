@@ -111,6 +111,8 @@ function mapCandidate(candidate: {
   notes: unknown;
   job?: { title: unknown } | null;
   experienceTaxonomy?: { name: unknown; type: string } | null;
+  educationId: string | null;
+  educationTaxonomy?: { code: string; name: unknown } | null;
 }): AdminCandidateListItem {
   const taxonomyExperience = readLocalized(candidate.experienceTaxonomy?.name);
   const years = candidate.experienceYears.toNumber();
@@ -143,6 +145,9 @@ function mapCandidate(candidate: {
     experience,
     experienceYears: years,
     gender: candidate.gender,
+    educationId: candidate.educationId,
+    educationCode: candidate.educationTaxonomy?.code ?? null,
+    education: readLocalized(candidate.educationTaxonomy?.name),
     highlights: readHighlights(candidate.highlights),
     notes: readNotes(candidate.notes),
     formData: readFormAnswers(candidate.formData),
@@ -266,6 +271,7 @@ export class AdminCandidateService extends BaseService {
         include: {
           job: { select: { title: true } },
           experienceTaxonomy: { select: { name: true, type: true } },
+          educationTaxonomy: { select: { code: true, name: true } },
         },
       }),
       db.candidate.count({ where }),
@@ -328,6 +334,7 @@ export class AdminCandidateService extends BaseService {
       include: {
         job: { select: { title: true } },
         experienceTaxonomy: { select: { name: true, type: true } },
+        educationTaxonomy: { select: { code: true, name: true } },
       },
     });
 
@@ -390,6 +397,7 @@ export class AdminCandidateService extends BaseService {
       include: {
         job: { select: { title: true } },
         experienceTaxonomy: { select: { name: true, type: true } },
+        educationTaxonomy: { select: { code: true, name: true } },
       },
     });
 
@@ -407,6 +415,7 @@ export class AdminCandidateService extends BaseService {
       include: {
         job: { select: { title: true } },
         experienceTaxonomy: { select: { name: true, type: true } },
+        educationTaxonomy: { select: { code: true, name: true } },
       },
     });
 
