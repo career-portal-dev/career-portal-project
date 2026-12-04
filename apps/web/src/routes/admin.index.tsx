@@ -34,11 +34,11 @@ export const Route = createFileRoute("/admin/")({
 
 function getMonthEnd(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(year!, monthNumber, 0)).toISOString().slice(0, 10);
 }
 
 function AdminOverview() {
-  const { t, tr, language } = useI18n();
+  const { t, tr } = useI18n();
   const [activityItems, setActivityItems] = useState<AdminActivity[]>([]);
   const [applicationCounts, setApplicationCounts] = useState<{ jobId: string; title: { vi: string; en: string }; applications: number }[]>([]);
   const [funnelCounts, setFunnelCounts] = useState<Record<string, number>>({});
@@ -241,7 +241,7 @@ function AdminOverview() {
           {activityItems.map((item) => (
             <li key={`${item.type}-${item.at}-${item.text.en}`} className="flex items-start gap-4 py-3">
               <Badge variant="secondary" className="shrink-0">
-                {new Intl.DateTimeFormat(language, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.at))}
+                {new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" }).format(new Date(item.at))}
               </Badge>
               <p className="min-w-0 text-sm text-muted-foreground">{tr(item.text)}</p>
             </li>

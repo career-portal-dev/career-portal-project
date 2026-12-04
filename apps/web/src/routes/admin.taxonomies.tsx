@@ -218,7 +218,7 @@ function AdminTaxonomiesPage() {
           {tr({ vi: "Đang tải danh mục...", en: "Loading taxonomies..." })}
         </div>
       )}
-      {!isLoading && groups.length > 0 && <Tabs value={activeGroup} onValueChange={setActiveGroup}>
+      {!isLoading && groups.length > 0 && <Tabs value={activeGroup} onValueChange={(value) => setActiveGroup(value as typeof activeGroup)}>
         <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-7">
           {groups.map((group) => (
             <TabsTrigger key={group.key} value={group.key} className="min-w-0 truncate">

@@ -9,7 +9,7 @@ Các lệnh kiểm tra chất lượng và quy trình sửa lỗi trước khi c
 ### TypeScript Check
 
 ```bash
-bun x tsc --noEmit
+bun run typecheck
 ```
 
 - Kiểm tra lỗi type mà không sinh file output.
@@ -58,7 +58,7 @@ Trước khi tạo commit, luôn chạy tuần tự:
 
 ```bash
 # 1. Kiểm tra type
-bun x tsc --noEmit
+bun run typecheck
 
 # 2. Lint
 bun run lint
@@ -106,7 +106,7 @@ Module not found: Can't resolve './component'
 
 ## 4. Checklist trước khi tạo PR
 
-- [ ] `bun x tsc --noEmit` — pass
+- [ ] `bun run typecheck` — pass
 - [ ] `bun run lint` — pass (hoặc chỉ có warning không mới)
 - [ ] `bun run build` — pass
 - [ ] Dev server chạy ổn định (`bun run dev`)
