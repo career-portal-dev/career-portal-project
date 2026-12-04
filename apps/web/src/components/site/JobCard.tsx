@@ -17,6 +17,8 @@ export function JobCard({ job }: { job: Job }) {
   const department = byId("departments", job.departmentId) ?? job.department;
   const workType = byId("workTypes", job.workTypeId) ?? job.workType;
   const salary = byId("salaries", job.salaryId) ?? job.salary;
+  const salaryLabel = tr(salary).trim() || t("jobs.salary.negotiable");
+  const levelLabel = tr(job.level).trim();
   const taxonomyLocations = (job.locationIds ?? [])
     .map((id) => taxonomies.locations.find((item) => item.id === id)?.label)
     .filter((label): label is typeof job.department => Boolean(label));
@@ -41,6 +43,12 @@ export function JobCard({ job }: { job: Job }) {
             <Badge variant="secondary" className="max-w-full truncate">
               {tr(department)}
             </Badge>
+            {/* Level (Fresher, Junior, Senior...) as a small tag next to the department. */}
+            {levelLabel && (
+              <Badge variant="outline" className="max-w-full truncate font-medium">
+                {levelLabel}
+              </Badge>
+            )}
             {card.featuredBadge && job.featured && (
               <Badge className="gap-1">
                 <Sparkles className="h-3 w-3" /> {t("jobs.featured")}
@@ -73,14 +81,13 @@ export function JobCard({ job }: { job: Job }) {
       </div>
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
-        {card.salary && (salary.vi || salary.en) ? (
-          <span className="flex items-center gap-1.5 font-medium">
-            <Banknote className="h-4 w-4 text-accent" /> {tr(salary)}
+        {/* Salary always sits bottom-left; no salary entered means "Thỏa thuận" / "Negotiable". */}
+        {card.salary && (
+          <span className="flex min-w-0 items-center gap-1.5 font-medium">
+            <Banknote className="h-4 w-4 shrink-0 text-accent" /> {salaryLabel}
           </span>
-        ) : (
-          <Badge variant="outline">{tr(job.level)}</Badge>
         )}
-        <span className="font-medium text-accent group-hover:underline">{t("jobs.detail")}</span>
+        <span className="ml-auto font-medium text-accent group-hover:underline">{t("jobs.detail")}</span>
       </div>
     </Link>
   );

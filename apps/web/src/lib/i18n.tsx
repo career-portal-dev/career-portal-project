@@ -527,6 +527,7 @@ const dict = {
   "jobs.filter.keyword": { vi: "Từ khóa", en: "Keyword" },
   "jobs.found": { vi: "Tìm thấy", en: "Found" },
   "jobs.featured": { vi: "Nổi bật", en: "Featured" },
+  "jobs.salary.negotiable": { vi: "Thỏa thuận", en: "Negotiable" },
   "jobs.loadMore": { vi: "Xem thêm vị trí", en: "Load more roles" },
   "jobs.headcount": { vi: "Số lượng tuyển", en: "Openings" },
   "jobs.experience": { vi: "Kinh nghiệm", en: "Experience" },
