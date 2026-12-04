@@ -66,6 +66,30 @@ function readItem(raw: { id: string; code: string; type: string; name: unknown }
   return { id: raw.id, code: raw.code, type: raw.type, label: localized(raw.name) };
 }
 
+/** Thrown for an invalid or taken item code; the controller turns it into a 400 / 409. */
+export class TaxonomyCodeError extends Error {
+  constructor(
+    readonly code: "INVALID_CODE" | "CODE_TAKEN",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Item codes: letters, digits, ".", "_" and "-", starting with a letter or digit, max 100. */
+const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+function normalizeCode(value: string): string {
+  const code = value.trim();
+  if (!CODE_PATTERN.test(code)) {
+    throw new TaxonomyCodeError(
+      "INVALID_CODE",
+      "Code may only contain letters, digits, '.', '_' and '-' (max 100 characters)",
+    );
+  }
+  return code;
+}
+
 function emptyTaxonomies(): Record<TaxonomyType, TaxonomyItemDto[]> {
   return { department: [], workType: [], salary: [], experience: [], location: [] };
 }
@@ -122,11 +146,39 @@ export class AdminTaxonomyService extends BaseService {
     return { taxonomies, customGroups: [...groups.values()] };
   }
 
-  async create(type: string, label: Localized): Promise<TaxonomyItemDto> {
+  /**
+   * Makes `code` usable for `exceptId` (or a new item): fails when an active item holds it,
+   * and frees it from a soft-deleted item (code and slug are unique across deleted rows too).
+   */
+  private async claimCode(code: string, slug: string, exceptId?: string): Promise<void> {
+    for (const where of [{ code }, { slug }]) {
+      // findUnique also sees soft-deleted rows (the db extension only filters findMany/findFirst).
+      const holder = await db.taxonomy.findUnique({ where });
+      if (!holder || holder.id === exceptId) continue;
+      if (!holder.isdelete) {
+        throw new TaxonomyCodeError("CODE_TAKEN", `Code "${code}" is already used by another item`);
+      }
+      const freed = `${holder.code}~deleted-${holder.id.slice(0, 8)}`;
+      await db.taxonomy.update({
+        where: { id: holder.id },
+        data: { code: freed.slice(0, 100), slug: `${holder.slug}~deleted-${holder.id}` },
+      });
+    }
+  }
+
+  async create(type: string, label: Localized, requestedCode?: string): Promise<TaxonomyItemDto> {
     const normalized = localized(label);
     const storedType = BUILT_IN_TYPES.includes(type as TaxonomyType) || type.startsWith("custom:")
       ? type
       : `custom:${type}`;
+    if (requestedCode?.trim()) {
+      const code = normalizeCode(requestedCode);
+      await this.claimCode(code, `${storedType}-${code}`);
+      const row = await db.taxonomy.create({
+        data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: "admin" },
+      });
+      return readItem(row);
+    }
     const codeBase = slugify(normalized.en || normalized.vi || "muc-moi");
     let code = codeBase;
     let suffix = 2;
@@ -152,11 +204,22 @@ export class AdminTaxonomyService extends BaseService {
     return row;
   }
 
-  async update(id: string, label: Localized): Promise<TaxonomyItemDto> {
+  async update(id: string, label: Localized, requestedCode?: string): Promise<TaxonomyItemDto> {
     const normalized = localized(label);
     if (!normalized.vi && !normalized.en) throw new Error("label must contain vi or en text");
     const existing = await this.findActive(id);
-    const row = await db.taxonomy.update({ where: { id: existing.id }, data: { name: normalized, userupdated_at: "admin" } });
+    const code = requestedCode === undefined ? existing.code : normalizeCode(requestedCode);
+    const codeData: { code?: string; slug?: string } = {};
+    if (code !== existing.code) {
+      const slug = `${existing.type}-${code}`;
+      await this.claimCode(code, slug, existing.id);
+      codeData.code = code;
+      codeData.slug = slug;
+    }
+    const row = await db.taxonomy.update({
+      where: { id: existing.id },
+      data: { name: normalized, ...codeData, userupdated_at: "admin" },
+    });
     return readItem(row);
   }
 

@@ -16,7 +16,13 @@ export type TaxonomyKey =
   | "experiences"
   | "locations";
 
-export type TaxonomyItem = { id: string; label: Localized; usageCount?: number };
+export type TaxonomyItem = {
+  id: string;
+  label: Localized;
+  usageCount?: number;
+  /** Item code (unique, e.g. for HRIS mapping); empty on a new item until saved. */
+  code?: string;
+};
 
 export type Taxonomies = Record<TaxonomyKey, TaxonomyItem[]>;
 

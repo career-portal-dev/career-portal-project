@@ -16,7 +16,7 @@ async function request<T>(input: string, init?: RequestInit): Promise<T> {
 }
 
 function mapItem(item: ApiItem): TaxonomyItem {
-  return { id: item.id, label: item.label, usageCount: item.usageCount ?? 0 };
+  return { id: item.id, code: item.code, label: item.label, usageCount: item.usageCount ?? 0 };
 }
 
 /** Backend dùng type số ít; UI dùng key số nhiều của taxonomy-store. */
@@ -46,18 +46,35 @@ export async function fetchAdminTaxonomies(): Promise<{ taxonomies: Taxonomies; 
   };
 }
 
-export async function createTaxonomyItem(type: string, label: Localized): Promise<TaxonomyItem> {
+/**
+ * Creates an item; `code` is generated from the label when empty. Fails with ApiError code
+ * INVALID_CODE (400) or CODE_TAKEN (409).
+ */
+export async function createTaxonomyItem(
+  type: string,
+  label: Localized,
+  code?: string,
+): Promise<TaxonomyItem> {
   const result = await request<ApiItem>(BASE, {
     method: "POST",
-    body: JSON.stringify({ type: TYPE_BY_GROUP_KEY[type] ?? type, label }),
+    body: JSON.stringify({
+      type: TYPE_BY_GROUP_KEY[type] ?? type,
+      label,
+      ...(code?.trim() ? { code: code.trim() } : {}),
+    }),
   });
   return mapItem(result);
 }
 
-export async function updateTaxonomyItem(id: string, label: Localized): Promise<TaxonomyItem> {
+/** Updates an item's label and code; fails with ApiError code INVALID_CODE or CODE_TAKEN. */
+export async function updateTaxonomyItem(
+  id: string,
+  label: Localized,
+  code?: string,
+): Promise<TaxonomyItem> {
   const result = await request<ApiItem>(`${BASE}/${encodeURIComponent(id)}`, {
     method: "PUT",
-    body: JSON.stringify({ label }),
+    body: JSON.stringify({ label, ...(code !== undefined ? { code: code.trim() } : {}) }),
   });
   return mapItem(result);
 }

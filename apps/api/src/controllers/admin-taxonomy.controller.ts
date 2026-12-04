@@ -1,5 +1,9 @@
 import type { Request, Response } from "express";
-import { adminTaxonomyService, type Localized } from "../services/admin-taxonomy.service";
+import {
+  adminTaxonomyService,
+  TaxonomyCodeError,
+  type Localized,
+} from "../services/admin-taxonomy.service";
 
 function readLocalized(value: unknown, allowEmpty = false): Localized {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("label must be an object");
@@ -13,6 +17,21 @@ function readLocalized(value: unknown, allowEmpty = false): Localized {
 function readBody(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Request body must be an object");
   return body as Record<string, unknown>;
+}
+
+/** Optional item code from the body; undefined when not sent. */
+function readCode(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") throw new TaxonomyCodeError("INVALID_CODE", "code must be a string");
+  return value;
+}
+
+/** 409 for a taken code, 400 for an invalid one; null for other errors. */
+function sendCodeError(res: Response, error: unknown) {
+  if (!(error instanceof TaxonomyCodeError)) return null;
+  return res
+    .status(error.code === "CODE_TAKEN" ? 409 : 400)
+    .json({ success: false, code: error.code, field: "code", error: error.message });
 }
 
 function direction(value: unknown): -1 | 1 {
@@ -46,8 +65,13 @@ export class AdminTaxonomyController {
       const body = readBody(req.body);
       const type = typeof body.type === "string" ? body.type.trim() : "";
       if (!type) throw new Error("type is required");
-      return res.status(201).json({ success: true, data: await adminTaxonomyService.create(type, readLocalized(body.label, true)) });
+      return res.status(201).json({
+        success: true,
+        data: await adminTaxonomyService.create(type, readLocalized(body.label, true), readCode(body.code)),
+      });
     } catch (error) {
+      const sent = sendCodeError(res, error);
+      if (sent) return sent;
       const message = error instanceof Error ? error.message : "Failed to create taxonomy";
       return res.status(400).json({ success: false, error: message });
     }
@@ -56,8 +80,13 @@ export class AdminTaxonomyController {
   async update(req: Request, res: Response) {
     try {
       const body = readBody(req.body);
-      return res.json({ success: true, data: await adminTaxonomyService.update(req.params.id, readLocalized(body.label)) });
+      return res.json({
+        success: true,
+        data: await adminTaxonomyService.update(req.params.id, readLocalized(body.label), readCode(body.code)),
+      });
     } catch (error) {
+      const sent = sendCodeError(res, error);
+      if (sent) return sent;
       const message = error instanceof Error ? error.message : "Failed to update taxonomy";
       return res.status(message.includes("not found") ? 404 : 400).json({ success: false, error: message });
     }

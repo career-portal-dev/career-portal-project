@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ApiError } from "@/lib/api/request";
 import { useI18n, type Localized, type TranslationKey } from "@/lib/i18n";
-import { type Taxonomies, type TaxonomyKey } from "@/lib/taxonomy-store";
+import { type Taxonomies, type TaxonomyItem, type TaxonomyKey } from "@/lib/taxonomy-store";
 import {
   createTaxonomyItem,
   deleteTaxonomyItem,
@@ -38,6 +39,20 @@ const builtInGroups: { key: TaxonomyKey; label: TranslationKey; field: keyof Job
   { key: "experiences", label: "taxonomy.experiences", field: "experience" },
   { key: "locations", label: "taxonomy.locations", field: "locations" },
 ];
+
+/** Same rule as the API: letters, digits, ".", "_" and "-", starting with a letter or digit. */
+const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+
+const codeCopy = {
+  label: { vi: "Mã", en: "Code" },
+  placeholderNew: { vi: "Để trống để tự sinh mã", en: "Leave empty to generate one" },
+  invalid: {
+    vi: "Mã chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang (tối đa 100 ký tự).",
+    en: "The code may only contain letters, digits, '.', '_' or '-' (max 100 characters).",
+  },
+  required: { vi: "Vui lòng nhập mã.", en: "Please enter a code." },
+  taken: { vi: "Mã này đã được dùng cho mục khác.", en: "This code is already used by another item." },
+} satisfies Record<string, Localized>;
 
 function AdminTaxonomiesPage() {
   const { t, tr } = useI18n();
@@ -82,20 +97,31 @@ function AdminTaxonomiesPage() {
     setTaxonomies((current) => ({ ...current, [key]: [...current[key as TaxonomyKey], item] }));
   };
 
-  const updateItem = (key: string, id: string, label: Localized) => {
+  const updateItem = (key: string, id: string, patch: Partial<Pick<TaxonomyItem, "label" | "code">>) => {
     const update = (item: Taxonomies[TaxonomyKey]) => item.map((entry) =>
-      entry.id === id ? { ...entry, label } : entry,
+      entry.id === id ? { ...entry, ...patch } : entry,
     );
     setTaxonomies((current) => ({ ...current, [key]: update(current[key as TaxonomyKey]) }));
   };
 
-  const saveItem = async (key: string, id: string, label: Localized) => {
+  const saveItem = async (key: string, id: string, label: Localized, code: string) => {
     if (isSaving) return;
+    const isDraft = draftIds.has(id);
+    const trimmedCode = code.trim();
+    // A new item may leave the code empty (the API generates one); a saved item needs one.
+    if (!trimmedCode && !isDraft) {
+      toast.error(tr(codeCopy.required));
+      return;
+    }
+    if (trimmedCode && !CODE_PATTERN.test(trimmedCode)) {
+      toast.error(tr(codeCopy.invalid));
+      return;
+    }
     setIsSaving(true);
     try {
-      const saved = draftIds.has(id)
-        ? await createTaxonomyItem(key, label)
-        : await updateTaxonomyItem(id, label);
+      const saved = isDraft
+        ? await createTaxonomyItem(key, label, trimmedCode)
+        : await updateTaxonomyItem(id, label, trimmedCode);
       const replace = (items: Taxonomies[TaxonomyKey]) => items.map((item) => item.id === id ? saved : item);
       setTaxonomies((current) => ({ ...current, [key]: replace(current[key as TaxonomyKey]) }));
       setDraftIds((current) => {
@@ -104,7 +130,15 @@ function AdminTaxonomiesPage() {
         return next;
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : tr({ vi: "Không lưu được mục.", en: "Failed to save item." }));
+      toast.error(
+        error instanceof ApiError && error.code === "CODE_TAKEN"
+          ? tr(codeCopy.taken)
+          : error instanceof ApiError && error.code === "INVALID_CODE"
+            ? tr(codeCopy.invalid)
+            : error instanceof Error
+              ? error.message
+              : tr({ vi: "Không lưu được mục.", en: "Failed to save item." }),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -212,6 +246,21 @@ function AdminTaxonomiesPage() {
                     const used = entry.usageCount ?? 0;
                     return (
                       <li key={entry.id} className="rounded-lg border border-border p-3">
+                        <div className="mb-3 space-y-2">
+                          <Label htmlFor={`taxonomy-code-${entry.id}`}>{tr(codeCopy.label)}</Label>
+                          <Input
+                            id={`taxonomy-code-${entry.id}`}
+                            value={entry.code ?? ""}
+                            maxLength={100}
+                            spellCheck={false}
+                            autoComplete="off"
+                            className="font-mono text-sm"
+                            placeholder={draftIds.has(entry.id) ? tr(codeCopy.placeholderNew) : undefined}
+                            onChange={(event) =>
+                              updateItem(group.key, entry.id, { code: event.target.value })
+                            }
+                          />
+                        </div>
                         <div className="space-y-2">
                           <Label>{group.title}</Label>
                           <div className="space-y-3">
@@ -223,8 +272,7 @@ function AdminTaxonomiesPage() {
                                 aria-label={`${group.title} — ${language === "vi" ? "Tiếng Việt" : "English"}`}
                                 onChange={(event) =>
                                   updateItem(group.key, entry.id, {
-                                    ...entry.label,
-                                    [language]: event.target.value,
+                                    label: { ...entry.label, [language]: event.target.value },
                                   })
                                 }
                               />
@@ -259,7 +307,7 @@ function AdminTaxonomiesPage() {
                               variant="ghost"
                               aria-label={tr({ vi: "Lưu mục", en: "Save item" })}
                               disabled={isSaving || (!draftIds.has(entry.id) && !entry.label.vi.trim() && !entry.label.en.trim())}
-                              onClick={() => void saveItem(group.key, entry.id, entry.label)}
+                              onClick={() => void saveItem(group.key, entry.id, entry.label, entry.code ?? "")}
                             >
                               {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                             </Button>
