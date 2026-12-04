@@ -166,6 +166,7 @@ export class AdminTaxonomyService extends BaseService {
           workTypeId: true,
           salaryId: true,
           experienceId: true,
+          positionId: true,
           locationIds: true,
         },
       }),
@@ -179,6 +180,7 @@ export class AdminTaxonomyService extends BaseService {
       addUsage(job.workTypeId);
       addUsage(job.salaryId);
       addUsage(job.experienceId);
+      addUsage(job.positionId);
       for (const locationId of new Set((job.locationIds ?? "").split(",").map((id) => id.trim()).filter(Boolean))) {
         addUsage(locationId);
       }

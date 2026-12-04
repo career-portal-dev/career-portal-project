@@ -61,6 +61,7 @@ model Taxonomy {
   workTypeJobs   Job[]  @relation("JobWorkType")
   salaryJobs     Job[]  @relation("JobSalary")
   experienceJobs Job[]  @relation("JobExperience")
+  positionJobs   Job[]  @relation("JobPosition")
   candidateExperiences Candidate[] @relation("CandidateExperience")
   candidateEducations Candidate[] @relation("CandidateEducation")
 
@@ -85,6 +86,8 @@ model Job {
   headcount      Int?
   experienceId   String?
   experience     Json?
+  /// Position from Danh mục > Vị trí (taxonomy type "position"); null when not set.
+  positionId     String?       @db.VarChar(100)
   languages      Json?
   contactName    String?
   contactEmail   String?
@@ -104,10 +107,12 @@ model Job {
   workTypeTaxonomy Taxonomy? @relation("JobWorkType", fields: [workTypeId], references: [id])
   salaryTaxonomy   Taxonomy? @relation("JobSalary", fields: [salaryId], references: [id])
   experienceTaxonomy Taxonomy? @relation("JobExperience", fields: [experienceId], references: [id])
+  positionTaxonomy Taxonomy?   @relation("JobPosition", fields: [positionId], references: [id])
   // locationIds giữ nhiều taxonomy id nối bằng dấu phẩy nên không khai báo relation.
 
   @@index([salaryId])
   @@index([experienceId])
+  @@index([positionId])
   @@map("jobs")
 }
 

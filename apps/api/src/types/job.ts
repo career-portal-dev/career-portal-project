@@ -22,6 +22,8 @@ export interface JobModel {
   workTypeId: string;
   salaryId?: string | null;
   experienceId?: string | null;
+  /** Danh mục > Vị trí (taxonomy id); null or "" clears it. */
+  positionId?: string | null;
   level?: LocaleStringModel | string | null;
   languages?: LocaleStringModel | string | null;
   status?: JobStatus;

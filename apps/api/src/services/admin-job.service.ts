@@ -24,6 +24,7 @@ const TAXONOMY_TYPE = {
   NEWSCATEGORY: "newscategory",
   SALARY: "salary",
   EXPERIENCE: "experience",
+  POSITION: "position",
 } as const;
 
 /** Loại hình làm việc: seed lưu `type = "workType"` (full-time, hybrid, remote...). */
@@ -35,7 +36,9 @@ function normalizeTaxonomyType(type: string): string {
 }
 
 /** Map type đã chuẩn hoá sang key nhóm trả về cho client. */
-function toBucketKey(normalizedType: string): "departments" | "locations" | "workTypes" | "salaries" | "experiences" | null {
+function toBucketKey(
+  normalizedType: string,
+): "departments" | "locations" | "workTypes" | "salaries" | "experiences" | "positions" | null {
   switch (normalizedType) {
     case TAXONOMY_TYPE.DEPARTMENT:
       return "departments";
@@ -47,6 +50,8 @@ function toBucketKey(normalizedType: string): "departments" | "locations" | "wor
       return "salaries";
     case TAXONOMY_TYPE.EXPERIENCE:
       return "experiences";
+    case TAXONOMY_TYPE.POSITION:
+      return "positions";
     default:
       return null;
   }
@@ -85,7 +90,7 @@ function splitIds(value: string | string[] | null | undefined): string[] {
  */
 async function assertValidTaxonomyId(
   taxonomyId: string,
-  expectedType: "department" | "location" | "workType" | "salary" | "experience",
+  expectedType: "department" | "location" | "workType" | "salary" | "experience" | "position",
   fieldName: string,
 ): Promise<string> {
   const tax = await db.taxonomy.findFirst({
@@ -219,14 +224,51 @@ function parseDeadline(value: string | null | undefined): Date | undefined {
   return date;
 }
 
-/** Ba cột trên Job lưu trực tiếp `Taxonomy.id`. */
+/** Các cột trên Job lưu trực tiếp `Taxonomy.id`. */
 type JobTaxonomyColumns = {
   departmentId: string | null;
   locationIds: string | null;
   workTypeId: string | null;
   salaryId: string | null;
   experienceId: string | null;
+  positionId: string | null;
 };
+
+/**
+ * positionId from a create/update payload: undefined = not sent (keep), null/"" = clear,
+ * otherwise a validated position taxonomy id.
+ */
+async function readPositionId(value: string | null | undefined): Promise<string | null | undefined> {
+  if (value === undefined) return undefined;
+  if (value === null || !value.trim()) return null;
+  return assertValidTaxonomyId(value.trim(), "position", "positionId");
+}
+
+/**
+ * The job title comes from the selected position (Danh mục > Vị trí): its name, with an empty
+ * language falling back to the other one (the slug is built from the English title).
+ */
+async function positionTitle(positionId: string): Promise<LocaleStringModel> {
+  const position = await db.taxonomy.findUnique({ where: { id: positionId }, select: { name: true } });
+  const name = readLocalizedStrict(position?.name);
+  const vi = name.vi.trim();
+  const en = name.en.trim();
+  return { vi: vi || en, en: en || vi };
+}
+
+/**
+ * A slug that no other job (deleted ones included, the column is unique) uses yet: several
+ * postings can share a position title, so "-2", "-3"... is appended when needed.
+ */
+async function uniqueJobSlug(title: string, exceptId?: string): Promise<string> {
+  const base = slugify(title, { fallback: "job" });
+  let slug = base;
+  for (let suffix = 2; ; suffix++) {
+    const holder = await db.job.findUnique({ where: { slug }, select: { id: true } });
+    if (!holder || holder.id === exceptId) return slug;
+    slug = `${base}-${suffix}`;
+  }
+}
 
 /** Gắn taxonomy info, hỗ trợ nhiều location ID nối bằng dấu phẩy. */
 async function withTaxonomyInfo<T extends JobTaxonomyColumns>(job: T) {
@@ -237,12 +279,14 @@ async function withTaxonomyInfo<T extends JobTaxonomyColumns>(job: T) {
     job.workTypeId,
     job.salaryId,
     job.experienceId,
+    job.positionId,
   ]);
 
   const departmentId = job.departmentId ?? undefined;
   const workTypeId = job.workTypeId ?? undefined;
   const salaryId = job.salaryId ?? undefined;
   const experienceId = job.experienceId ?? undefined;
+  const positionId = job.positionId ?? undefined;
   const locationsInfo = locationIds
     .map((id) => taxMap.get(id))
     .filter((value): value is TaxonomyInfo => Boolean(value));
@@ -254,12 +298,14 @@ async function withTaxonomyInfo<T extends JobTaxonomyColumns>(job: T) {
     workTypeId,
     salaryId,
     experienceId,
+    positionId,
     departmentInfo: departmentId ? taxMap.get(departmentId) : undefined,
     locationInfo: locationsInfo[0],
     locationsInfo,
     workTypeInfo: workTypeId ? taxMap.get(workTypeId) : undefined,
     salaryInfo: salaryId ? taxMap.get(salaryId) : undefined,
     experienceInfo: experienceId ? taxMap.get(experienceId) : undefined,
+    positionInfo: positionId ? taxMap.get(positionId) : undefined,
   };
 }
 
@@ -347,7 +393,14 @@ export class AdminJobService extends BaseService {
 
     // Gom toàn bộ taxonomy ID của trang kết quả rồi truy vấn 1 lần.
     const taxMap = await loadTaxonomyMap(
-      jobs.flatMap((job) => [job.departmentId, ...splitIds(job.locationIds), job.workTypeId, job.salaryId, job.experienceId]),
+      jobs.flatMap((job) => [
+        job.departmentId,
+        ...splitIds(job.locationIds),
+        job.workTypeId,
+        job.salaryId,
+        job.experienceId,
+        job.positionId,
+      ]),
     );
 
     const formattedJobs = jobs.map((job) => {
@@ -355,6 +408,7 @@ export class AdminJobService extends BaseService {
       const workTypeId = job.workTypeId ?? undefined;
       const salaryId = job.salaryId ?? undefined;
       const experienceId = job.experienceId ?? undefined;
+      const positionId = job.positionId ?? undefined;
       const locationIds = splitIds(job.locationIds);
       const locationsInfo = locationIds
         .map((id) => taxMap.get(id))
@@ -367,12 +421,14 @@ export class AdminJobService extends BaseService {
         workTypeId,
         salaryId,
         experienceId,
+        positionId,
         departmentInfo: departmentId ? taxMap.get(departmentId) : undefined,
         locationInfo: locationsInfo[0],
         locationsInfo,
         workTypeInfo: workTypeId ? taxMap.get(workTypeId) : undefined,
         salaryInfo: salaryId ? taxMap.get(salaryId) : undefined,
         experienceInfo: experienceId ? taxMap.get(experienceId) : undefined,
+        positionInfo: positionId ? taxMap.get(positionId) : undefined,
       };
     });
 
@@ -433,13 +489,15 @@ export class AdminJobService extends BaseService {
     const experienceId = data.experienceId
       ? await assertValidTaxonomyId(data.experienceId, "experience", "experienceId")
       : undefined;
+    const positionId = await readPositionId(data.positionId);
+    const title = positionId ? await positionTitle(positionId) : data.title;
 
     const deadline = parseDeadline(data.deadline);
     const job = await db.job.create({
       data: {
-        slug: data.slug ?? slugify(data.title.en),
+        slug: data.slug ?? (await uniqueJobSlug(title.en || title.vi || "")),
         ...(deadline && { deadline }),
-        title: toLocalizedObj(data.title),
+        title: toLocalizedObj(title),
         ...(data.summary && { summary: toLocalizedObj(data.summary) }),
         description: formatLocalizedField(data.description),
         requirements: formatLocalizedField(data.requirements),
@@ -463,6 +521,7 @@ export class AdminJobService extends BaseService {
         ...(workTypeId !== undefined && { workTypeId }),
         ...(salaryId !== undefined && { salaryId }),
         ...(experienceId !== undefined && { experienceId }),
+        ...(positionId && { positionId }),
       },
     });
 
@@ -487,11 +546,13 @@ export class AdminJobService extends BaseService {
     const experienceId = data.experienceId
       ? await assertValidTaxonomyId(data.experienceId, "experience", "experienceId")
       : undefined;
+    const positionId = await readPositionId(data.positionId);
+    const title = positionId ? await positionTitle(positionId) : data.title;
 
     const deadline = parseDeadline(data.deadline);
     const updateData: Record<string, unknown> = {
       ...(deadline && { deadline }),
-      ...(data.title && { title: toLocalizedObj(data.title) }),
+      ...(title && { title: toLocalizedObj(title) }),
       ...(data.summary && { summary: toLocalizedObj(data.summary) }),
       ...(data.description !== undefined && { description: formatLocalizedField(data.description) }),
       ...(data.requirements !== undefined && { requirements: formatLocalizedField(data.requirements) }),
@@ -513,6 +574,7 @@ export class AdminJobService extends BaseService {
       ...(workTypeId && { workTypeId }),
       ...(salaryId && { salaryId }),
       ...(experienceId && { experienceId }),
+      ...(positionId !== undefined && { positionId }),
     };
 
     const job = await db.job.update({
@@ -542,11 +604,11 @@ export class AdminJobService extends BaseService {
   }
 
   /**
-   * Danh mục cho form Job: gom theo `departments` / `locations` / `workTypes` / `salaries` / `experiences`,
+   * Danh mục cho form Job: gom theo `departments` / `locations` / `workTypes` / `salaries` / `experiences` / `positions`,
    * trả về { id, code, type, label } để client gửi đúng `id` khi submit.
    */
   async getTaxonomies() {
-    const rows = await db.taxonomy.findMany();
+    const rows = await db.taxonomy.findMany({ orderBy: { created_at: "asc" } });
 
     const groups: Record<string, TaxonomyInfo[]> = {
       departments: [],
@@ -554,6 +616,7 @@ export class AdminJobService extends BaseService {
       workTypes: [],
       salaries: [],
       experiences: [],
+      positions: [],
     };
 
     for (const row of rows) {

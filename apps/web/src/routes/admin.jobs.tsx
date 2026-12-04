@@ -10,12 +10,22 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AdminDataTable, type AdminColumn } from "@/components/admin/AdminDataTable";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { JobQuestionsEditor, jobQuestionError } from "@/components/admin/JobQuestionsEditor";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -164,11 +174,14 @@ function TaxonomyField({
   options,
   valueId,
   onChange,
+  hint,
 }: {
   label: string;
   options: TaxonomyOption[];
   valueId?: string | undefined;
   onChange: (id: string, next: Localized) => void;
+  /** Optional help text under the select. */
+  hint?: ReactNode;
 }) {
   return (
     <div className="space-y-2">
@@ -192,8 +205,18 @@ function TaxonomyField({
           ))}
         </SelectContent>
       </Select>
+      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
+}
+
+/**
+ * Name shown in the "Vị trí" column: the position's current name in Danh mục > Vị trí, or the
+ * stored title for postings that have no position yet.
+ */
+function positionName(job: Job): Localized {
+  const name = job.position;
+  return name && (name.vi || name.en) ? name : job.title;
 }
 
 /** Pick several work locations from the DB catalogue (values are Taxonomy IDs). */
@@ -259,12 +282,14 @@ function AdminJobsPage() {
     workTypes: TaxonomyOption[];
     salaries: TaxonomyOption[];
     experiences: TaxonomyOption[];
+    positions: TaxonomyOption[];
   }>({
     departments: [],
     locations: [],
     workTypes: [],
     salaries: [],
     experiences: [],
+    positions: [],
   });
 
   useEffect(() => {
@@ -308,6 +333,7 @@ function AdminJobsPage() {
             workTypes: result.workTypes.map((t) => ({ id: t.id, label: { vi: t.label.vi, en: t.label.en } })),
             salaries: result.salaries.map((t) => ({ id: t.id, label: { vi: t.label.vi, en: t.label.en } })),
             experiences: result.experiences.map((t) => ({ id: t.id, label: { vi: t.label.vi, en: t.label.en } })),
+            positions: (result.positions ?? []).map((t) => ({ id: t.id, label: { vi: t.label.vi, en: t.label.en } })),
           });
         }
       })
@@ -346,7 +372,11 @@ function AdminJobsPage() {
           : labelOf(job.workTypeId, "workTypes"),
       }))
       .filter((job) =>
-        needle ? `${job.title.vi} ${job.title.en}`.toLowerCase().includes(needle) : true,
+        needle
+          ? `${positionName(job).vi} ${positionName(job).en} ${job.title.vi} ${job.title.en}`
+              .toLowerCase()
+              .includes(needle)
+          : true,
       )
       .filter((job) => (status === ALL ? true : job.status === status));
   }, [jobs, keyword, labelOf, status]);
@@ -356,6 +386,10 @@ function AdminJobsPage() {
 
   const submit = async (statusOverride?: JobStatus) => {
     if (!draft || isSaving) return;
+    if (!draft.positionId) {
+      toast.error(t("admin.jobs.field.positionRequired"));
+      return;
+    }
     const questionError = jobQuestionError(draft.extraFields);
     if (questionError) {
       toast.error(tr(questionError));
@@ -380,6 +414,9 @@ function AdminJobsPage() {
     }
   };
 
+  /** Job waiting for the delete confirmation dialog. */
+  const [pendingDelete, setPendingDelete] = useState<Job | null>(null);
+
   const removeJob = async (id: string) => {
     try {
       await deleteJob(id);
@@ -392,7 +429,7 @@ function AdminJobsPage() {
   };
 
   const columns: AdminColumn<Job>[] = [
-    { header: t("admin.jobs.col.title"), cell: (job) => <span className="font-medium">{tr(job.title)}</span> },
+    { header: t("admin.jobs.col.title"), cell: (job) => <span className="font-medium">{tr(positionName(job))}</span> },
     { header: t("admin.jobs.col.department"), className: "text-muted-foreground", cell: (job) => tr(job.department) },
     {
       header: t("admin.jobs.col.location"),
@@ -437,7 +474,7 @@ function AdminJobsPage() {
             size="icon"
             className="h-8 w-8 rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
             aria-label={t("admin.jobs.delete")}
-            onClick={() => removeJob(job.id)}
+            onClick={() => setPendingDelete(job)}
           >
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>
@@ -510,7 +547,7 @@ function AdminJobsPage() {
           <div key={job.id} className="rounded-lg border border-border bg-card p-4">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
               <div className="min-w-0">
-                <p className="truncate font-medium">{tr(job.title)}</p>
+                <p className="truncate font-medium">{tr(positionName(job))}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {tr(job.department)} · {job.locations.map(tr).join(", ")}
                 </p>
@@ -537,9 +574,7 @@ function AdminJobsPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    removeJob(job.id);
-                  }}
+                  onClick={() => setPendingDelete(job)}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-destructive" />
                 </Button>
@@ -594,10 +629,28 @@ function AdminJobsPage() {
                       {t("admin.jobs.group.basic") || "Thông tin cơ bản"}
                     </p>
                   </div>
-                <LocalizedInput
+                <TaxonomyField
                   label={t("admin.jobs.col.title")}
-                  value={draft.title}
-                  onChange={(title) => patch({ title })}
+                  options={taxOptions.positions}
+                  valueId={draft.positionId || undefined}
+                  onChange={(positionId, position) =>
+                    // The position name is the job title (the API derives it the same way).
+                    patch({
+                      positionId,
+                      position,
+                      title: { vi: position.vi || position.en, en: position.en || position.vi },
+                    })
+                  }
+                  hint={
+                    !draft.positionId && (draft.title.vi || draft.title.en) ? (
+                      <>
+                        {t("admin.jobs.field.positionLegacy")}{" "}
+                        <span className="font-medium text-foreground">{tr(draft.title)}</span>
+                      </>
+                    ) : (
+                      t("admin.jobs.field.positionHint")
+                    )
+                  }
                 />
                 <TaxonomyField
                   label={t("admin.jobs.col.department")}
@@ -803,6 +856,40 @@ function AdminJobsPage() {
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tr({ vi: "Bạn có chắc muốn xóa tin tuyển dụng này?", en: "Delete this job posting?" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground">
+                {pendingDelete ? tr(positionName(pendingDelete)) : ""}
+              </span>{" "}
+              —{" "}
+              {tr({
+                vi: "Tin sẽ bị gỡ khỏi danh sách và trang tuyển dụng. Hồ sơ ứng viên đã nộp vẫn được giữ.",
+                en: "The posting is removed from the list and the careers site. Applications already received are kept.",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr({ vi: "Hủy", en: "Cancel" })}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (pendingDelete) void removeJob(pendingDelete.id);
+                setPendingDelete(null);
+              }}
+            >
+              {tr({ vi: "Xóa", en: "Delete" })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

@@ -33,6 +33,8 @@ export interface ApiJobPayload {
   workTypeId?: string;
   salaryId?: string;
   experienceId?: string;
+  /** Danh mục > Vị trí (taxonomy id); null clears it. */
+  positionId?: string | null;
   level?: LocalizedInput | string | null;
   languages?: LocalizedInput | string | null;
   status?: ApiJobStatus;
@@ -68,6 +70,7 @@ export interface ApiJob {
   headcount?: number | null;
   experienceId?: string | null;
   experience?: unknown;
+  positionId?: string | null;
   languages?: unknown;
   contactName?: string | null;
   contactEmail?: string | null;
@@ -88,6 +91,7 @@ export interface ApiJob {
   workTypeInfo?: ApiTaxonomyInfo | null;
   salaryInfo?: ApiTaxonomyInfo | null;
   experienceInfo?: ApiTaxonomyInfo | null;
+  positionInfo?: ApiTaxonomyInfo | null;
 }
 
 /* ---------- status ---------- */
@@ -178,6 +182,7 @@ export function mapApiJob(raw: ApiJob): Job {
   const workTypeId = raw.workTypeId ?? raw.type ?? raw.workTypeInfo?.id ?? undefined;
   const salaryId = raw.salaryId ?? raw.salaryInfo?.id ?? undefined;
   const experienceId = raw.experienceId ?? raw.experienceInfo?.id ?? undefined;
+  const positionId = raw.positionId ?? raw.positionInfo?.id ?? undefined;
 
   return {
     id: raw.id,
@@ -208,6 +213,8 @@ export function mapApiJob(raw: ApiJob): Job {
     headcount: typeof raw.headcount === "number" ? raw.headcount : undefined,
     experienceId: experienceId,
     experience: raw.experienceInfo?.label ?? (raw.experience ? asLocalized(raw.experience) : undefined),
+    positionId,
+    position: raw.positionInfo?.label,
     languages: raw.languages ? asLocalized(raw.languages) : undefined,
     contactName: raw.contactName ?? undefined,
     contactEmail: raw.contactEmail ?? undefined,
@@ -243,6 +250,8 @@ export function toApiPayload(job: Job, statusOverride?: JobStatus): ApiJobPayloa
   if (job.workTypeId) payload.workTypeId = job.workTypeId;
   if (job.salaryId) payload.salaryId = job.salaryId;
   if (job.experienceId) payload.experienceId = job.experienceId;
+  // Always sent so clearing the position on edit also clears it in the database.
+  payload.positionId = job.positionId || null;
   const hasLevel = Boolean(job.level.vi?.trim() || job.level.en?.trim());
   payload.level = hasLevel ? { en: job.level.en, vi: job.level.vi } : null;
   const languageValue = job.languages;
@@ -338,6 +347,7 @@ export async function fetchJobTaxonomies(): Promise<{
   workTypes: ApiTaxonomyInfo[];
   salaries: ApiTaxonomyInfo[];
   experiences: ApiTaxonomyInfo[];
+  positions: ApiTaxonomyInfo[];
 }> {
   return request(`${API_BASE}/taxonomies`);
 }

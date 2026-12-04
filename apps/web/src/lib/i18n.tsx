@@ -554,6 +554,18 @@ const dict = {
   "admin.jobs.field.level": { vi: "Cấp bậc", en: "Level" },
   "admin.jobs.field.headcount": { vi: "Số lượng tuyển", en: "Headcount" },
   "admin.jobs.field.experience": { vi: "Kinh nghiệm", en: "Experience" },
+  "admin.jobs.field.positionRequired": {
+    vi: "Vui lòng chọn Vị trí từ Danh mục.",
+    en: "Please choose a position from the catalogue.",
+  },
+  "admin.jobs.field.positionHint": {
+    vi: "Danh sách lấy từ Danh mục > Vị trí. Tên vị trí được dùng làm tiêu đề tin.",
+    en: "Choices come from Catalogues > Positions. The position name is used as the job title.",
+  },
+  "admin.jobs.field.positionLegacy": {
+    vi: "Tin này đang dùng tiêu đề nhập tay:",
+    en: "This posting uses a typed-in title:",
+  },
   "admin.jobs.field.languages": { vi: "Ngôn ngữ", en: "Languages" },
   "admin.jobs.field.contactName": { vi: "Người phụ trách", en: "Recruiter name" },
   "admin.jobs.field.contactEmail": { vi: "Email liên hệ", en: "Contact email" },

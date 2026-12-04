@@ -42,7 +42,7 @@ const builtInGroups: { key: AdminTaxonomyKey; label: TranslationKey; usedByJobs:
   { key: "experiences", label: "taxonomy.experiences", usedByJobs: true },
   { key: "locations", label: "taxonomy.locations", usedByJobs: true },
   { key: "educations", label: "taxonomy.educations", usedByJobs: false },
-  { key: "positions", label: "taxonomy.positions", usedByJobs: false },
+  { key: "positions", label: "taxonomy.positions", usedByJobs: true },
 ];
 
 type Taxonomies = AdminTaxonomies;

@@ -38,6 +38,9 @@ export type Job = {
   /** Kinh nghiệm yêu cầu */
   experienceId?: string | undefined;
   experience?: Localized | undefined;
+  /** Vị trí (Danh mục > Vị trí) */
+  positionId?: string | undefined;
+  position?: Localized | undefined;
   /** Ngôn ngữ yêu cầu */
   languages?: Localized | undefined;
   /** Người phụ trách tuyển dụng */
