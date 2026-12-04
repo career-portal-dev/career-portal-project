@@ -1,4 +1,5 @@
 import { db, Prisma } from "@career-portal/database";
+import { expireOverdueJobs, expireOverdueJobsBeforeRead } from "./job-expiry.service";
 import {
   BaseService,
   paginationMeta,
@@ -270,6 +271,17 @@ async function uniqueJobSlug(title: string, exceptId?: string): Promise<string> 
   }
 }
 
+/**
+ * After a save: an "Đang tuyển" posting whose deadline has passed becomes "Hết hạn" right away
+ * (see expireOverdueJobs), and the row is read again so the response shows it.
+ */
+async function expireIfOverdue<T extends { id: string; status: string }>(job: T): Promise<T> {
+  if (job.status !== "OPEN") return job;
+  const expired = await expireOverdueJobs();
+  if (expired === 0) return job;
+  return ((await db.job.findFirst({ where: { id: job.id } })) as T | null) ?? job;
+}
+
 /** Gắn taxonomy info, hỗ trợ nhiều location ID nối bằng dấu phẩy. */
 async function withTaxonomyInfo<T extends JobTaxonomyColumns>(job: T) {
   const locationIds = splitIds(job.locationIds);
@@ -311,6 +323,7 @@ async function withTaxonomyInfo<T extends JobTaxonomyColumns>(job: T) {
 
 export class AdminJobService extends BaseService {
   async findMany(query: JobModelQuery = {}) {
+    await expireOverdueJobsBeforeRead();
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const skip = (page - 1) * limit;
@@ -440,6 +453,7 @@ export class AdminJobService extends BaseService {
   }
 
   async findById(id: string) {
+    await expireOverdueJobsBeforeRead();
     // findUnique không qua extension — dùng findFirst để extension tự lọc isdelete.
     const job = await db.job.findFirst({
       where: { id },
@@ -459,6 +473,7 @@ export class AdminJobService extends BaseService {
 
   /** Public detail exposes open or closed jobs, but never drafts or paused jobs. */
   async findPublicById(id: string) {
+    await expireOverdueJobsBeforeRead();
     const job = await db.job.findFirst({
       where: {
         id,
@@ -525,7 +540,7 @@ export class AdminJobService extends BaseService {
       },
     });
 
-    return withTaxonomyInfo(job);
+    return withTaxonomyInfo(await expireIfOverdue(job));
   }
 
   async update(id: string, data: JobModel) {
@@ -582,7 +597,7 @@ export class AdminJobService extends BaseService {
       data: updateData,
     });
 
-    return withTaxonomyInfo(job);
+    return withTaxonomyInfo(await expireIfOverdue(job));
   }
 
   /** Cập nhật trạng thái hiển thị của job (DRAFT/OPEN/PAUSED/EXPIRED/CLOSED). */
@@ -592,7 +607,7 @@ export class AdminJobService extends BaseService {
       data: { status },
     });
 
-    return withTaxonomyInfo(job);
+    return withTaxonomyInfo(await expireIfOverdue(job));
   }
 
   /** Xoá mềm: set isdelete=true để giữ lại lịch sử ứng viên (Candidate FK -> Job). */

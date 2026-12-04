@@ -36,6 +36,7 @@ import { authRoutes } from "./routes/auth.routes";
 import { UPLOAD_DIR, uploadCv } from "./middleware/upload";
 import multer from "multer";
 import { bootstrapDatabase } from "./bootstrap";
+import { expireOverdueJobsBeforeRead, startJobExpiryTimer } from "./services/job-expiry.service";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -169,6 +170,8 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
       educationId ??= level.id;
     }
 
+    // An overdue posting is expired first, so it no longer accepts applications.
+    await expireOverdueJobsBeforeRead();
     const job = await db.job.findFirst({
       where: { id: jobId, isdelete: false, status: "OPEN" },
       select: { id: true },
@@ -390,6 +393,8 @@ const onListening = () => {
 bootstrapDatabase()
   .catch((error) => console.error("[bootstrap] failed:", error))
   .finally(() => {
+    // Move "Đang tuyển" postings past their deadline to "Hết hạn", now and every 10 minutes.
+    startJobExpiryTimer();
     if (HOST) app.listen(PORT, HOST, onListening);
     else app.listen(PORT, onListening);
   });
