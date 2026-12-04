@@ -67,7 +67,7 @@ export type JobApplicationPayload = {
   phone: string;
   address?: string;
   coverLetter?: string;
-  formData: Record<string, string | boolean>;
+  formData: Record<string, string | number | boolean>;
   cv: File;
 };
 

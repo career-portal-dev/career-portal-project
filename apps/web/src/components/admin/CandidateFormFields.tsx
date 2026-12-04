@@ -49,11 +49,11 @@ export function CandidateFormFields({
   const { formConfig } = useFormConfig();
 
   // Same as the apply page: role questions join the section that includes job fields.
-  const sections = formConfig.sections.map((section) =>
-    section.includeJobFields
-      ? [...section.fields, ...jobFields.map(fromDynamicField)]
-      : section.fields,
-  );
+  // Hidden fields are still listed when the candidate answered them (e.g. before hiding).
+  const sections = formConfig.sections.map((section) => [
+    ...section.fields.filter((field) => !field.hidden || answers?.[field.id] !== undefined),
+    ...(section.includeJobFields ? jobFields.map(fromDynamicField) : []),
+  ]);
   const partSections = part === "first" ? sections.slice(0, 1) : sections.slice(1);
   const fields = partSections.flat().filter((field) => !isShownElsewhere(field));
   if (fields.length === 0) return null;
@@ -61,7 +61,7 @@ export function CandidateFormFields({
   const textOf = (field: FormField): string => {
     const raw = answers?.[field.id];
     const text = typeof raw === "string" ? raw.trim() : "";
-    if (field.type === "select" && text) {
+    if ((field.type === "select" || field.type === "radio") && text) {
       const option = field.options?.find((item) => item.en === text || item.vi === text);
       return option ? tr(option) : text;
     }

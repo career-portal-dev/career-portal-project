@@ -1,12 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, FileText, Loader2, UploadCloud, X } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
+import { EXPERIENCE_YEARS_FIELD_ID, GENDER_FIELD_ID, parseExperienceYears, parseGender } from "@career-portal/types";
 
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -234,6 +236,24 @@ function ApplyPage() {
             placeholder={field.placeholder ? tr(field.placeholder) : undefined}
             onChange={(e) => setValue(e.target.value)}
           />
+        ) : field.type === "radio" ? (
+          <RadioGroup
+            id={field.id}
+            value={value}
+            onValueChange={setValue}
+            aria-required={field.required}
+            className="flex min-h-9 flex-wrap items-center gap-x-6 gap-y-2"
+          >
+            {field.options?.map((option) => (
+              <label
+                key={option.en}
+                className="flex cursor-pointer items-center gap-2 text-sm"
+              >
+                <RadioGroupItem value={option.en} />
+                {tr(option)}
+              </label>
+            ))}
+          </RadioGroup>
         ) : field.type === "select" ? (
           <Select value={value} onValueChange={setValue} required={field.required}>
             <SelectTrigger id={field.id}>
@@ -247,6 +267,16 @@ function ApplyPage() {
               ))}
             </SelectContent>
           </Select>
+        ) : field.type === "number" ? (
+          <Input
+            id={field.id}
+            type="text"
+            inputMode="decimal"
+            required={field.required}
+            value={value}
+            placeholder={field.placeholder ? tr(field.placeholder) : undefined}
+            onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))}
+          />
         ) : (
           <Input
             id={field.id}
@@ -299,27 +329,29 @@ function ApplyPage() {
     const findId = (predicate: (field: FormField) => boolean): string | undefined =>
       allFields.find(predicate)?.id;
 
-    const nameId =
-      findId((field) => field.id === "fullName") ??
-      findId((field) => field.type === "text" && field.id.toLowerCase().includes("name")) ??
-      findId((field) => field.type === "text");
-    const emailId = findId((field) => field.type === "email");
-    const phoneId = findId((field) => field.type === "tel");
-    const addressId =
-      findId((field) => field.id === "address") ??
-      findId((field) => field.id === "city") ??
-      findId((field) => field.id.toLowerCase().includes("address"));
-    const coverLetterId =
-      findId((field) => field.id === "coverLetter") ??
-      findId((field) => field.type === "textarea");
+    // Fixed fields (see LOCKED_FORM_FIELDS) always keep these ids; a hidden field is not in
+    // `allFields`, so its candidate value is left out.
+    const nameId = findId((field) => field.id === "fullName");
+    const emailId = findId((field) => field.id === "email");
+    const phoneId = findId((field) => field.id === "phone");
+    const addressId = findId((field) => field.id === "city");
+    const coverLetterId = findId((field) => field.id === "coverLetter");
 
-    const formData: Record<string, string | boolean> = {};
+    const formData: Record<string, string | number | boolean> = {};
     for (const field of allFields) {
       if (field.type === "file") {
         const file = files[field.id];
         formData[field.id] = file ? file.name : "";
       } else if (field.type === "checkbox") {
         formData[field.id] = checks[field.id] ?? false;
+      } else if (field.id === EXPERIENCE_YEARS_FIELD_ID) {
+        // Fixed HRIS field: sent as a number of years (validated in submit()).
+        const years = parseExperienceYears(values[field.id] ?? "");
+        if (years !== null) formData[field.id] = years;
+      } else if (field.id === GENDER_FIELD_ID) {
+        // Fixed HRIS field: sent as the Gender enum name (Male / Female).
+        const gender = parseGender(values[field.id] ?? "");
+        if (gender) formData[field.id] = gender;
       } else {
         formData[field.id] = values[field.id] ?? "";
       }
@@ -350,6 +382,14 @@ function ApplyPage() {
     const errors: Record<string, string | null> = {};
 
     for (const field of allFields) {
+      const text = (values[field.id] ?? "").trim();
+      if (field.id === EXPERIENCE_YEARS_FIELD_ID && text && parseExperienceYears(text) === null) {
+        errors[field.id] = tr({
+          vi: "Nhập số năm kinh nghiệm từ 0 đến 60, ví dụ 0, 0.5, 1, 2.",
+          en: "Enter years of experience from 0 to 60, e.g. 0, 0.5, 1, 2.",
+        });
+        continue;
+      }
       if (!field.required) continue;
       if (field.type === "checkbox") {
         if (!checks[field.id]) errors[field.id] = t("apply.required");
@@ -392,6 +432,24 @@ function ApplyPage() {
           setSubmitError(null);
           return;
         }
+      }
+      if (
+        error instanceof ApiError &&
+        error.status === 400 &&
+        (error.field === EXPERIENCE_YEARS_FIELD_ID || error.field === GENDER_FIELD_ID)
+      ) {
+        const fieldId = error.field;
+        setFieldErrors((prev) => ({
+          ...prev,
+          [fieldId]:
+            fieldId === GENDER_FIELD_ID
+              ? tr({ vi: "Vui lòng chọn Nam hoặc Nữ.", en: "Please choose Male or Female." })
+              : tr({
+                  vi: "Nhập số năm kinh nghiệm từ 0 đến 60, ví dụ 0, 0.5, 1, 2.",
+                  en: "Enter years of experience from 0 to 60, e.g. 0, 0.5, 1, 2.",
+                }),
+        }));
+        return;
       }
       setSubmitError(error instanceof ApiError ? error.message : t("apply.error"));
     } finally {

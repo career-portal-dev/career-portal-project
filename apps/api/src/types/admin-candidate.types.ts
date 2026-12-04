@@ -57,6 +57,10 @@ export interface AdminCandidateListItem {
   experienceId: string | null;
   location: AdminCandidateLocalizedText;
   experience: AdminCandidateLocalizedText;
+  /** Years of work experience (decimal, e.g. 1.5); maps to HRIS. */
+  experienceYears: number;
+  /** HRIS `Gender` enum value; null when not given. */
+  gender: "Male" | "Female" | null;
   highlights: AdminCandidateLocalizedText[];
   notes: AdminCandidateNote[];
   /** Answers submitted on the apply form, keyed by form field id. */

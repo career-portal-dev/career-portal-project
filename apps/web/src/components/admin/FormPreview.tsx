@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -65,6 +66,19 @@ export function FormPreview({ config, job }: { config: FormConfig; job: Job }) {
             disabled
             placeholder={field.placeholder ? tr(field.placeholder) : undefined}
           />
+        ) : field.type === "radio" ? (
+          <RadioGroup
+            id={`preview-${field.id}`}
+            disabled
+            className="flex min-h-9 flex-wrap items-center gap-x-6 gap-y-2"
+          >
+            {field.options?.map((option) => (
+              <label key={`${field.id}-${option.en}`} className="flex items-center gap-2 text-sm">
+                <RadioGroupItem value={option.en} />
+                {tr(option)}
+              </label>
+            ))}
+          </RadioGroup>
         ) : field.type === "select" ? (
           <Select disabled>
             <SelectTrigger id={`preview-${field.id}`}>
@@ -81,6 +95,7 @@ export function FormPreview({ config, job }: { config: FormConfig; job: Job }) {
         ) : (
           <Input
             id={`preview-${field.id}`}
+            inputMode={field.type === "number" ? "decimal" : undefined}
             type={
               field.type === "url"
                 ? "url"

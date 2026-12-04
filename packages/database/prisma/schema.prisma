@@ -138,7 +138,10 @@ model Candidate {
   phone           String         @db.VarChar(50)
   address         String?        @db.VarChar(500)
   currentCompany  String?        @db.VarChar(255)
-  experienceYears Int            @default(0)
+  /// Years of work experience from the apply form (e.g. 0, 0.5, 1, 2); maps to HRIS.
+  experienceYears Decimal        @default(0) @db.Decimal(4, 2)
+  /// Gender from the apply form (HRIS `Gender` enum); null when not given.
+  gender          Gender?
   status          CandidateStatus @default(NEW)
   /// External result: SUCCESS = "Thành công", FAILED = "Thất bại"; null when not set yet.
   externalStatus  CandidateExternalStatus? @map("externalstatus")
@@ -260,6 +263,12 @@ enum CandidateStatus {
 enum CandidateExternalStatus {
   SUCCESS
   FAILED
+}
+
+/// Candidate gender, matching the HRIS `Gender` enum: Male = "Nam", Female = "Nữ".
+enum Gender {
+  Male
+  Female
 }
 
 enum ContactStatus {

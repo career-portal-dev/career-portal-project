@@ -1,4 +1,5 @@
 import { db } from "@career-portal/database";
+import { withLockedFormFields } from "@career-portal/types";
 import { BaseService, readLocalized } from "./base.service";
 
 export type Localized = { vi: string; en: string };
@@ -12,6 +13,10 @@ export type FormFieldDto = {
   fullWidth: boolean;
   maxLength?: number;
   options?: Localized[];
+  /** Hidden fields are kept in the configuration but not shown on the apply form. */
+  hidden?: boolean;
+  /** Fixed HRIS field (experience, gender): only `required` and `hidden` can change. */
+  locked?: boolean;
 };
 
 export type FormSectionDto = {
@@ -85,6 +90,7 @@ function readField(value: unknown): FormFieldDto {
           options: raw.options.map((option) => localized(option)),
         }
       : {}),
+    ...(raw.hidden === true ? { hidden: true } : {}),
   };
 }
 
@@ -99,11 +105,16 @@ function readSection(value: unknown): FormSectionDto {
   };
 }
 
+/** Reads sections and restores the fixed HRIS fields (see withLockedFormFields). */
+function readSections(value: unknown): FormSectionDto[] {
+  return withLockedFormFields(asArray(value).map(readSection));
+}
+
 function readConfig(row: Row): FormConfigDto {
   return {
     ...(row.code ? { code: row.code } : {}),
     name: row.name,
-    sections: asArray(row.sections).map(readSection),
+    sections: readSections(row.sections),
     submitLabel: localizedOrDefault(row.submitLabel, { vi: "Gửi hồ sơ ứng tuyển", en: "Submit application" }),
     successTitle: localizedOrDefault(row.successTitle, { vi: "Đã nhận hồ sơ của bạn", en: "Application received" }),
     successBody: localizedOrDefault(row.successBody, {
@@ -122,11 +133,9 @@ export class AdminFormConfigService extends BaseService {
 
   async save(payload: Partial<FormConfigDto>, actor = "admin"): Promise<FormConfigDto> {
     const existing = await db.form_configs.findFirst({ where: { isdelete: false } });
-    const sections = Array.isArray(payload.sections)
-      ? payload.sections.map(readSection)
-      : existing
-        ? asArray(existing.sections).map(readSection)
-        : [];
+    const sections = readSections(
+      Array.isArray(payload.sections) ? payload.sections : existing?.sections,
+    );
     const data = {
       name: typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : (existing?.name ?? "Biểu mẫu ứng tuyển"),
       sections,

@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { withLockedFormFields } from "@career-portal/types";
+
 import type { DynamicField, Job } from "@/data/jobs";
 import type { Localized } from "@/lib/i18n";
 
@@ -16,7 +18,9 @@ export const fieldTypes = [
   "tel",
   "url",
   "textarea",
+  "number",
   "select",
+  "radio",
   "checkbox",
   "file",
 ] as const;
@@ -28,7 +32,9 @@ export const fieldTypeLabels: Record<FieldType, Localized> = {
   tel: { vi: "Số điện thoại", en: "Phone" },
   url: { vi: "Đường dẫn", en: "Link / URL" },
   textarea: { vi: "Văn bản dài", en: "Long text" },
+  number: { vi: "Số", en: "Number" },
   select: { vi: "Danh sách chọn", en: "Dropdown" },
+  radio: { vi: "Chọn một (radio)", en: "Single choice (radio)" },
   checkbox: { vi: "Ô đánh dấu", en: "Checkbox" },
   file: { vi: "Tải tệp lên", en: "File upload" },
 };
@@ -41,7 +47,15 @@ export type FormField = {
   required: boolean;
   fullWidth: boolean;
   maxLength?: number;
+  /** Choices of select and radio fields; `en` is the submitted value. */
   options?: Localized[];
+  /** Hidden fields stay in the configuration but are not shown on the apply form. */
+  hidden?: boolean;
+  /**
+   * Fixed HRIS field (work experience, gender): admins can only show/hide it and make it
+   * required. Set by `withLockedFormFields`, never by the editor.
+   */
+  locked?: boolean;
 };
 
 export type FormSection = {
@@ -61,7 +75,7 @@ export type FormConfig = {
 };
 
 export const defaultFormConfig: FormConfig = {
-  sections: [
+  sections: withLockedFormFields<FormField, FormSection>([
     {
       id: "profile",
       title: { vi: "Thông tin cá nhân", en: "Your details" },
@@ -158,7 +172,7 @@ export const defaultFormConfig: FormConfig = {
         },
       ],
     },
-  ],
+  ]),
   submitLabel: { vi: "Gửi hồ sơ ứng tuyển", en: "Submit application" },
   successTitle: { vi: "Đã nhận hồ sơ của bạn", en: "Application received" },
   successBody: {
@@ -175,7 +189,9 @@ export function createField(type: FieldType = "text"): FormField {
     label: { vi: "Câu hỏi mới", en: "New question" },
     required: false,
     fullWidth: type === "textarea" || type === "checkbox" || type === "file",
-    ...(type === "select" ? { options: [{ vi: "Lựa chọn 1", en: "Option 1" }] } : {}),
+    ...(type === "select" || type === "radio"
+      ? { options: [{ vi: "Lựa chọn 1", en: "Option 1" }] }
+      : {}),
   };
 }
 
@@ -202,9 +218,9 @@ export function fromDynamicField(field: DynamicField): FormField {
 }
 
 /**
- * Resolves the sections shown on the apply form: role-specific questions are
- * appended to the section with `includeJobFields`, then empty sections are
- * dropped. Shared by the public apply page and the admin preview dialog so
+ * Resolves the sections shown on the apply form: hidden fields are left out,
+ * role-specific questions are appended to the section with `includeJobFields`,
+ * then empty sections are dropped. Shared by the public apply page and the admin preview dialog so
  * both always render the same structure.
  */
 export function resolveFormSections(
@@ -214,9 +230,10 @@ export function resolveFormSections(
   return config.sections
     .map((section) => ({
       ...section,
-      resolved: section.includeJobFields
-        ? [...section.fields, ...job.extraFields.map(fromDynamicField)]
-        : section.fields,
+      resolved: [
+        ...section.fields.filter((field) => !field.hidden),
+        ...(section.includeJobFields ? job.extraFields.map(fromDynamicField) : []),
+      ],
     }))
     .filter((section) => section.resolved.length > 0);
 }
@@ -251,7 +268,11 @@ export function FormConfigProvider({ children }: { children: ReactNode }) {
         if (cancelled || !response.ok || body?.success === false || !body.data) return;
         const parsed = body.data;
         if (isFormConfigLike(parsed)) {
-          setFormConfig({ ...defaultFormConfig, ...parsed });
+          setFormConfig({
+            ...defaultFormConfig,
+            ...parsed,
+            sections: withLockedFormFields<FormField, FormSection>(parsed.sections),
+          });
         }
       } catch {
         /* API not available — keep defaults */

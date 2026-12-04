@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { getLockedFormField } from "@career-portal/types";
 import {
   ArrowDown,
   ArrowUp,
   Eye,
+  EyeOff,
   GripVertical,
   Loader2,
+  Lock,
   Plus,
   RefreshCw,
   Save,
@@ -110,6 +113,23 @@ const copy = {
   noFields: { vi: "Chưa có câu hỏi nào trong phần này.", en: "No questions in this section yet." },
   saved: { vi: "Đã lưu biểu mẫu ứng tuyển.", en: "Application form saved." },
   autoFields: { vi: "Câu hỏi theo vị trí", en: "Role questions" },
+  visible: { vi: "Hiện", en: "Visible" },
+  lockedBadge: { vi: "Trường cố định", en: "Fixed field" },
+  lockedHint: {
+    vi: "Trường này map sang thông tin ứng viên nên không sửa và không xóa được, chỉ bật/tắt Ẩn/Hiện.",
+    en: "This field maps to the candidate record, so it cannot be edited or deleted; you can only show or hide it.",
+  },
+  lockedAlwaysShown: {
+    vi: "Trường này map sang thông tin ứng viên và luôn bắt buộc, nên không sửa, không xóa và không ẩn được.",
+    en: "This field maps to the candidate record and is always required, so it cannot be edited, deleted or hidden.",
+  },
+  requiredAlways: { vi: "Luôn bắt buộc", en: "Always required" },
+  optionalFixed: { vi: "Không bắt buộc", en: "Optional" },
+  hiddenBadge: { vi: "Đang ẩn", en: "Hidden" },
+  sectionHasLocked: {
+    vi: "Phần này chứa trường cố định nên không xóa được.",
+    en: "This section holds a fixed field, so it cannot be deleted.",
+  },
   general: { vi: "Thông tin chung", en: "General" },
 } satisfies Record<string, Localized>;
 
@@ -171,6 +191,10 @@ function FieldEditor({
   const [draggedOptionIndex, setDraggedOptionIndex] = useState<number | null>(null);
   const options = field.options ?? [];
 
+  if (field.locked) {
+    return <LockedFieldEditor field={field} onChange={onChange} onMove={onMove} />;
+  }
+
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-start gap-2">
@@ -219,7 +243,10 @@ function FieldEditor({
             </div>
           </div>
 
-          {field.type !== "checkbox" && field.type !== "file" && field.type !== "select" && (
+          {field.type !== "checkbox" &&
+            field.type !== "file" &&
+            field.type !== "select" &&
+            field.type !== "radio" && (
             <LocalizedInput
               label={tr(copy.placeholder)}
               value={field.placeholder ?? { vi: "", en: "" }}
@@ -227,7 +254,7 @@ function FieldEditor({
             />
           )}
 
-          {field.type === "select" && (
+          {(field.type === "select" || field.type === "radio") && (
             <div className="space-y-3">
               <Label className="text-xs text-muted-foreground">{tr(copy.options)}</Label>
               <div className="space-y-3">
@@ -334,6 +361,99 @@ function FieldEditor({
             onClick={onRemove}
           >
             <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Editor of a fixed field (one that maps onto the candidate record): shows its fixed label,
+ * type and options read-only and cannot be deleted. Admins can show or hide it, and make it
+ * required where its definition allows (work experience, gender).
+ */
+function LockedFieldEditor({
+  field,
+  onChange,
+  onMove,
+}: {
+  field: FormField;
+  onChange: (next: FormField) => void;
+  onMove: (direction: -1 | 1) => void;
+}) {
+  const { tr } = useI18n();
+  const visible = !field.hidden;
+  const definition = getLockedFormField(field.id);
+  const canHide = definition?.canHide ?? true;
+  const requiredRule = definition?.required ?? "admin";
+
+  return (
+    <div
+      className={`rounded-lg border border-dashed border-primary/40 bg-primary/[0.03] p-4 ${visible ? "" : "opacity-75"}`}
+    >
+      <div className="flex items-start gap-2">
+        <Lock className="mt-1 h-4 w-4 shrink-0 text-primary" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{tr(field.label)}</span>
+            <Badge variant="secondary">{tr(copy.lockedBadge)}</Badge>
+            {!visible && (
+              <Badge variant="outline" className="gap-1 text-muted-foreground">
+                <EyeOff className="h-3 w-3" />
+                {tr(copy.hiddenBadge)}
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              {tr(copy.type)}: <span className="text-foreground">{tr(fieldTypeLabels[field.type])}</span>
+            </span>
+            {field.options && field.options.length > 0 && (
+              <span>
+                {tr(copy.options)}:{" "}
+                <span className="text-foreground">
+                  {field.options.map((option) => tr(option)).join(" / ")}
+                </span>
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {tr(canHide ? copy.lockedHint : copy.lockedAlwaysShown)}
+          </p>
+          <div className="flex flex-wrap items-center gap-6">
+            <label
+              className={`flex items-center gap-2 text-sm ${canHide ? "" : "text-muted-foreground"}`}
+            >
+              <Switch
+                checked={visible}
+                disabled={!canHide}
+                onCheckedChange={(next) => onChange({ ...field, hidden: !next })}
+              />
+              {tr(copy.visible)}
+            </label>
+            {requiredRule === "admin" ? (
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  checked={field.required}
+                  onCheckedChange={(required) => onChange({ ...field, required })}
+                />
+                {tr(copy.required)}
+              </label>
+            ) : (
+              <Badge variant="outline" className="font-normal text-muted-foreground">
+                {tr(requiredRule === "always" ? copy.requiredAlways : copy.optionalFixed)}
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 flex-col gap-1">
+          <Button type="button" variant="ghost" size="icon" onClick={() => onMove(-1)}>
+            <ArrowUp className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" onClick={() => onMove(1)}>
+            <ArrowDown className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -493,6 +613,12 @@ function FormBuilderPage() {
                     variant="ghost"
                     size="icon"
                     className="text-destructive"
+                    disabled={section.fields.some((field) => field.locked)}
+                    title={
+                      section.fields.some((field) => field.locked)
+                        ? tr(copy.sectionHasLocked)
+                        : undefined
+                    }
                     onClick={() =>
                       setDraft((prev) => ({
                         ...prev,
@@ -560,12 +686,13 @@ function FormBuilderPage() {
                       fields: section.fields.map((f, i) => (i === fieldIndex ? next : f)),
                     })
                   }
-                  onRemove={() =>
+                  onRemove={() => {
+                    if (field.locked) return;
                     updateSection(sectionIndex, {
                       ...section,
                       fields: section.fields.filter((_, i) => i !== fieldIndex),
-                    })
-                  }
+                    });
+                  }}
                   onMove={(direction) =>
                     updateSection(sectionIndex, {
                       ...section,

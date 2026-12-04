@@ -8,7 +8,16 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import path from "node:path";
 import { db } from "@career-portal/database";
-import { ApplyJobSchema, ContactSchema, OpenApplicationSchema } from "@career-portal/types";
+import {
+  ApplyJobSchema,
+  ContactSchema,
+  EXPERIENCE_YEARS_FIELD_ID,
+  EXPERIENCE_YEARS_MAX,
+  GENDER_FIELD_ID,
+  OpenApplicationSchema,
+  parseExperienceYears,
+  parseGender,
+} from "@career-portal/types";
 import { adminJobsRoutes } from "./routes/admin-jobs.routes";
 import { adminCandidateRoutes } from "./routes/admin-candidates.routes";
 import { adminUserRoutes } from "./routes/admin-users.routes";
@@ -107,6 +116,37 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
 
     const { jobId, name, email, phone, address, coverLetter } = validation.data;
 
+    // Fixed HRIS fields: experience is stored as a number of years, gender as the HRIS
+    // enum name (Male/Female). Hidden fields are dropped; required visible ones must be set.
+    const answers: Record<string, string | number | boolean> = { ...(validation.data.formData ?? {}) };
+    const formFields = (await adminFormConfigService.get()).sections.flatMap((section) => section.fields);
+    const isHiddenField = (id: string) => formFields.find((field) => field.id === id)?.hidden === true;
+    const lockedChecks = [
+      {
+        id: EXPERIENCE_YEARS_FIELD_ID,
+        parse: parseExperienceYears,
+        invalid: `Years of experience must be a number from 0 to ${EXPERIENCE_YEARS_MAX}`,
+      },
+      { id: GENDER_FIELD_ID, parse: parseGender, invalid: "Gender must be Male or Female" },
+    ];
+    for (const check of lockedChecks) {
+      const field = formFields.find((item) => item.id === check.id);
+      const raw = answers[check.id];
+      const empty = raw === undefined || (typeof raw === "string" && !raw.trim());
+      if (!field || field.hidden || empty) {
+        delete answers[check.id];
+        if (field && !field.hidden && field.required) {
+          return res.status(400).json({ success: false, error: `${check.id} is required`, field: check.id });
+        }
+        continue;
+      }
+      const parsed = check.parse(raw);
+      if (parsed === null) {
+        return res.status(400).json({ success: false, error: check.invalid, field: check.id });
+      }
+      answers[check.id] = parsed;
+    }
+
     const job = await db.job.findFirst({
       where: { id: jobId, isdelete: false, status: "OPEN" },
       select: { id: true },
@@ -152,10 +192,16 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
           name,
           email,
           phone,
-          address: address || null,
-          coverLetter,
+          // Hidden fixed fields (city -> address, coverLetter) are not stored.
+          address: isHiddenField("city") ? null : address || null,
+          coverLetter: isHiddenField("coverLetter") ? undefined : coverLetter,
           cvFile: `/uploads/${req.file!.filename}`,
-          formData: validation.data.formData ?? {},
+          formData: answers,
+          // Fixed HRIS fields, also kept in their own columns.
+          ...(typeof answers[EXPERIENCE_YEARS_FIELD_ID] === "number"
+            ? { experienceYears: answers[EXPERIENCE_YEARS_FIELD_ID] }
+            : {}),
+          gender: parseGender(answers[GENDER_FIELD_ID]),
           usercreate_at: "candidate_public",
         },
       });

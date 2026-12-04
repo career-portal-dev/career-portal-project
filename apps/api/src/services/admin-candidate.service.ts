@@ -42,12 +42,16 @@ function readFormLocation(value: unknown): AdminCandidateLocalizedText {
   return readLocalized(formData.location);
 }
 
-/** Apply-form answers ({ fieldId: string | boolean }); drops any other value shapes. */
+/**
+ * Apply-form answers ({ fieldId: string | boolean }); numbers (years of experience) are
+ * returned as text, any other value shape is dropped.
+ */
 function readFormAnswers(value: unknown): Record<string, string | boolean> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const answers: Record<string, string | boolean> = {};
   for (const [key, answer] of Object.entries(value as Record<string, unknown>)) {
     if (typeof answer === "string" || typeof answer === "boolean") answers[key] = answer;
+    else if (typeof answer === "number" && Number.isFinite(answer)) answers[key] = String(answer);
   }
   return answers;
 }
@@ -99,7 +103,9 @@ function mapCandidate(candidate: {
   hiredAt: Date | null;
   cvFile: string | null;
   experienceId: string | null;
-  experienceYears: number;
+  /** Prisma Decimal(4,2). */
+  experienceYears: { toNumber(): number };
+  gender: "Male" | "Female" | null;
   highlights: unknown;
   formData: unknown;
   notes: unknown;
@@ -107,12 +113,13 @@ function mapCandidate(candidate: {
   experienceTaxonomy?: { name: unknown; type: string } | null;
 }): AdminCandidateListItem {
   const taxonomyExperience = readLocalized(candidate.experienceTaxonomy?.name);
+  const years = candidate.experienceYears.toNumber();
   const experience = taxonomyExperience.vi || taxonomyExperience.en
     ? taxonomyExperience
-    : candidate.experienceYears
+    : years > 0
       ? {
-          vi: `${candidate.experienceYears} năm kinh nghiệm`,
-          en: `${candidate.experienceYears} years of experience`,
+          vi: `${years} năm kinh nghiệm`,
+          en: `${years} years of experience`,
         }
       : { vi: "", en: "" };
 
@@ -134,6 +141,8 @@ function mapCandidate(candidate: {
     experienceId: candidate.experienceId,
     location: readFormLocation(candidate.formData),
     experience,
+    experienceYears: years,
+    gender: candidate.gender,
     highlights: readHighlights(candidate.highlights),
     notes: readNotes(candidate.notes),
     formData: readFormAnswers(candidate.formData),
