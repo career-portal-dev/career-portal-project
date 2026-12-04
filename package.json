@@ -11,6 +11,7 @@
     "deploy:stage": "bun scripts/deploy/stage.ts",
     "deploy:iis": "bun run build && powershell -NoProfile -ExecutionPolicy Bypass -File deploy/career-portal/deploy.ps1",
     "lint": "turbo run lint",
+    "typecheck": "tsc --noEmit -p packages/types && tsc --noEmit -p apps/api && tsc --noEmit -p apps/web",
     "db:migrate": "bun --filter @career-portal/database db:migrate",
     "db:migrate:dev": "bun --filter @career-portal/database db:migrate:dev",
     "db:migrate:prod": "bun --filter @career-portal/database db:migrate:prod",

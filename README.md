@@ -121,7 +121,7 @@ Web development server proxy các đường dẫn `/api` và `/uploads` tới AP
 | `bun run dev` | Chạy các workspace dev qua Turbo |
 | `bun run build` | Build các workspace có khai báo script build |
 | `bun run lint` | Chạy lint ở các workspace có script lint |
-| `bun x tsc --noEmit` | Typecheck theo cấu hình root/CI |
+| `bun run typecheck` | Typecheck packages/types, apps/api, apps/web (giống CI) |
 | `bun run db:migrate:dev` | Tạo/chạy migration phát triển |
 | `bun run db:migrate:prod` | Áp dụng migrations đã tạo trên production |
 | `bun run db:seed:dev` | Seed dữ liệu phát triển |

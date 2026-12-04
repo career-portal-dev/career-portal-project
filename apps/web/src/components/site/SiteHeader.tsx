@@ -35,7 +35,7 @@ export function SiteHeader() {
     contactLink,
   ];
   const careerLinks = [
-    { to: "/jobs", key: "nav.jobs" },
+    { to: "/jobs", key: "nav.jobs" } as const,
     ...(config.modules.recruitmentProcess ? [recruitmentLink] : []),
     ...(config.modules.recruitmentGuide ? [guideLink] : []),
   ];

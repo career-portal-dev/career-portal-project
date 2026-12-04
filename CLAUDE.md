@@ -15,7 +15,7 @@ bun install
 bun run dev                 # Start workspace dev tasks via Turbo
 bun run build               # turbo build, then stage the IIS release in deploy/career-portal
 bun run lint                # Lint workspaces that define lint scripts (only web)
-bun x tsc --noEmit          # Root TypeScript check (used by CI)
+bun run typecheck           # tsc --noEmit per project: packages/types, apps/api, apps/web (used by CI)
 ```
 
 Local development normally uses two terminals:
@@ -42,7 +42,7 @@ API dev runs migrations on startup but never seeds; seed a fresh dev DB once man
 
 Environment: `packages/database/.env` needs `DATABASE_URL`; `apps/api/.env` needs `PORT`, `DATABASE_URL`, `CLIENT_URL`, `JWT_SECRET`, `JWT_ISSUER`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL_DAYS` (see README for examples).
 
-There is no test runner. CI (`.github/workflows/ci.yml`) runs `bun install --frozen-lockfile`, `bun x tsc --noEmit`, and `bun run build`; it does not run lint. `scripts/browser-jobs-smoke.ts` is an ad-hoc Playwright smoke check against a running web app (`BASE_URL`, default `http://localhost:5173`).
+There is no test runner. CI (`.github/workflows/ci.yml`) runs `bun install --frozen-lockfile`, `bun run typecheck`, and `bun run build`; it does not run lint. `scripts/browser-jobs-smoke.ts` is an ad-hoc Playwright smoke check against a running web app (`BASE_URL`, default `http://localhost:5173`).
 
 ## Architecture
 

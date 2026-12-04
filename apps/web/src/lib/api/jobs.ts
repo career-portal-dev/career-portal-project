@@ -150,17 +150,17 @@ function asDynamicFields(value: unknown): DynamicField[] {
   return value.flatMap((item): DynamicField[] => {
     if (!item || typeof item !== "object") return [];
     const raw = item as Record<string, unknown>;
-    const type = dynamicFieldTypes.find((candidate) => candidate === raw.type);
-    if (typeof raw.id !== "string" || !raw.id || !type) return [];
+    const type = dynamicFieldTypes.find((candidate) => candidate === raw["type"]);
+    if (typeof raw["id"] !== "string" || !raw["id"] || !type) return [];
     const field: DynamicField = {
-      id: raw.id,
-      label: asLocalized(raw.label),
+      id: raw["id"],
+      label: asLocalized(raw["label"]),
       type,
-      required: raw.required === true,
+      required: raw["required"] === true,
     };
-    const placeholder = asLocalized(raw.placeholder);
+    const placeholder = asLocalized(raw["placeholder"]);
     if (placeholder.vi || placeholder.en) field.placeholder = placeholder;
-    if (Array.isArray(raw.options)) field.options = raw.options.map(asLocalized);
+    if (Array.isArray(raw["options"])) field.options = raw["options"].map(asLocalized);
     return [field];
   });
 }

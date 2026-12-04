@@ -142,7 +142,7 @@ export function LibraryTile({
   label: string;
   selected: boolean;
   onSelect?: () => void;
-  onRemove?: () => void;
+  onRemove?: (() => void) | undefined;
   removeLabel?: string;
   fit?: "cover" | "contain";
 }) {

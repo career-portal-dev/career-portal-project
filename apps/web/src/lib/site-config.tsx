@@ -1050,7 +1050,7 @@ function mergeConfig(stored: SiteConfig): SiteConfig {
         order: [...storedOrder, ...base.order.filter((key) => !storedOrder.includes(key))],
         styles: Object.fromEntries(
           base.order.map((key) => {
-            const storedStyle = guide.styles?.[key] ?? {};
+            const storedStyle: Partial<AboutWidgetStyle> = guide.styles?.[key] ?? {};
             const layout = storedStyle.layout === "2" || storedStyle.layout === "3" ? "left" : storedStyle.layout;
             return [key, { ...base.styles[key], ...storedStyle, layout }];
           }),
