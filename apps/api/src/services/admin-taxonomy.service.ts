@@ -1,5 +1,11 @@
 import { db } from "@career-portal/database";
-import { BaseService, readLocalized, slugify as baseSlugify, softDeleteData } from "./base.service";
+import {
+  BaseService,
+  readLocalized,
+  readLocalizedStrict,
+  slugify as baseSlugify,
+  softDeleteData,
+} from "./base.service";
 
 export type Localized = { vi: string; en: string };
 export type TaxonomyType =
@@ -66,10 +72,26 @@ const DEFAULTS: Record<TaxonomyType, DefaultItem[]> = {
     { code: "danang", label: { vi: "Đà Nẵng", en: "Da Nang" } },
     { code: "remote-vn", label: { vi: "Toàn quốc / Từ xa", en: "Nationwide / Remote" } },
   ],
-  // Education levels and positions start empty: admins enter them with their HRIS codes.
-  education: [],
+  // HRIS education levels (also seeded by migration 20261205000000_seed_education_levels);
+  // English names are left for admins to fill in.
+  education: [
+    { code: "ED1", label: { vi: "Tiểu học", en: "" } },
+    { code: "ED2", label: { vi: "Trung học cơ sở", en: "" } },
+    { code: "ED3", label: { vi: "Phổ Thông Trung Học", en: "" } },
+    { code: "ED4", label: { vi: "Trung cấp", en: "" } },
+    { code: "ED5", label: { vi: "Cao Đẳng", en: "" } },
+    { code: "ED6", label: { vi: "Đại học", en: "" } },
+    { code: "ED7", label: { vi: "Sau Đại Học", en: "" } },
+  ],
+  // Positions start empty: admins enter them with their HRIS codes.
   position: [],
 };
+
+/** Item name as entered (trimmed): an empty English name stays empty. */
+function enteredLocalized(value: unknown): Localized {
+  const raw = readLocalizedStrict(value);
+  return { vi: raw.vi.trim(), en: raw.en.trim() };
+}
 
 function localized(value: unknown): Localized {
   return readLocalized(value);
@@ -79,9 +101,21 @@ function slugify(value: string): string {
   return baseSlugify(value, { maxLength: 60, fallback: "muc-moi" });
 }
 
-function readItem(raw: { id: string; code: string; type: string; name: unknown }): TaxonomyItemDto {
+/**
+ * `stored: true` returns the names exactly as stored (an empty English name stays empty), for
+ * the admin editor; otherwise vi/en fill in for each other, for public consumers.
+ */
+function readItem(
+  raw: { id: string; code: string; type: string; name: unknown },
+  stored = false,
+): TaxonomyItemDto {
   // Public consumers use the database ID stored on Job taxonomy fields; code remains the stable slug.
-  return { id: raw.id, code: raw.code, type: raw.type, label: localized(raw.name) };
+  return {
+    id: raw.id,
+    code: raw.code,
+    type: raw.type,
+    label: stored ? readLocalizedStrict(raw.name) : localized(raw.name),
+  };
 }
 
 /** Thrown for an invalid or taken item code; the controller turns it into a 400 / 409. */
@@ -121,7 +155,8 @@ function emptyTaxonomies(): Record<TaxonomyType, TaxonomyItemDto[]> {
 }
 
 export class AdminTaxonomyService extends BaseService {
-  async list(): Promise<TaxonomyResult> {
+  /** `stored: true` (admin editor) returns names as stored; see readItem. */
+  async list({ stored = false }: { stored?: boolean } = {}): Promise<TaxonomyResult> {
     const [rows, jobs] = await Promise.all([
       db.taxonomy.findMany({ where: { isdelete: false }, orderBy: { created_at: "asc" } }),
       db.job.findMany({
@@ -156,7 +191,7 @@ export class AdminTaxonomyService extends BaseService {
     const groups = new Map<string, CustomGroupDto>();
     for (const row of rows) {
       if (BUILT_IN_TYPES.includes(row.type as TaxonomyType)) {
-        taxonomies[row.type as TaxonomyType].push(withUsage(readItem(row)));
+        taxonomies[row.type as TaxonomyType].push(withUsage(readItem(row, stored)));
         continue;
       }
       if (row.type === "newsCategory") continue;
@@ -167,7 +202,7 @@ export class AdminTaxonomyService extends BaseService {
         groups.set(key, group);
       }
       if (row.code === "__group__") group.label = localized(row.name);
-      else group.items.push(withUsage(readItem(row)));
+      else group.items.push(withUsage(readItem(row, stored)));
     }
     return { taxonomies, customGroups: [...groups.values()] };
   }
@@ -193,7 +228,7 @@ export class AdminTaxonomyService extends BaseService {
   }
 
   async create(type: string, label: Localized, requestedCode?: string): Promise<TaxonomyItemDto> {
-    const normalized = localized(label);
+    const normalized = enteredLocalized(label);
     const storedType = BUILT_IN_TYPES.includes(type as TaxonomyType) || type.startsWith("custom:")
       ? type
       : `custom:${type}`;
@@ -203,7 +238,7 @@ export class AdminTaxonomyService extends BaseService {
       const row = await db.taxonomy.create({
         data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: "admin" },
       });
-      return readItem(row);
+      return readItem(row, true);
     }
     const codeBase = slugify(normalized.en || normalized.vi || "muc-moi");
     let code = codeBase;
@@ -213,7 +248,7 @@ export class AdminTaxonomyService extends BaseService {
     while (true) {
       try {
         const row = await db.taxonomy.create({ data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: "admin" } });
-        return readItem(row);
+        return readItem(row, true);
       } catch (error) {
         if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "P2002") throw error;
         code = `${codeBase}-${suffix++}`;
@@ -231,7 +266,7 @@ export class AdminTaxonomyService extends BaseService {
   }
 
   async update(id: string, label: Localized, requestedCode?: string): Promise<TaxonomyItemDto> {
-    const normalized = localized(label);
+    const normalized = enteredLocalized(label);
     if (!normalized.vi && !normalized.en) throw new Error("label must contain vi or en text");
     const existing = await this.findActive(id);
     const code = requestedCode === undefined ? existing.code : normalizeCode(requestedCode);
@@ -246,7 +281,7 @@ export class AdminTaxonomyService extends BaseService {
       where: { id: existing.id },
       data: { name: normalized, ...codeData, userupdated_at: "admin" },
     });
-    return readItem(row);
+    return readItem(row, true);
   }
 
   async move(id: string, direction: -1 | 1): Promise<void> {
@@ -298,7 +333,7 @@ export class AdminTaxonomyService extends BaseService {
         });
       }
     }
-    return this.list();
+    return this.list({ stored: true });
   }
 }
 

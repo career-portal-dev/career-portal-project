@@ -11,7 +11,8 @@ function readLocalized(value: unknown, allowEmpty = false): Localized {
   const vi = typeof raw.vi === "string" ? raw.vi.trim() : "";
   const en = typeof raw.en === "string" ? raw.en.trim() : "";
   if (!allowEmpty && !vi && !en) throw new Error("label must contain vi or en text");
-  return { vi: vi || en, en: en || vi };
+  // Stored as entered: an empty English name stays empty (the site falls back to Vietnamese).
+  return { vi, en };
 }
 
 function readBody(body: unknown): Record<string, unknown> {
@@ -53,7 +54,7 @@ export class AdminTaxonomyController {
 
   async list(_req: Request, res: Response) {
     try {
-      return res.json({ success: true, data: await adminTaxonomyService.list() });
+      return res.json({ success: true, data: await adminTaxonomyService.list({ stored: true }) });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to fetch taxonomies";
       return res.status(500).json({ success: false, error: message });
