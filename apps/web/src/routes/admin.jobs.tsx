@@ -91,6 +91,19 @@ const statusVariant: Record<JobStatus, "default" | "secondary" | "outline" | "de
 
 const ALL = "__all__";
 
+/**
+ * Today's date (YYYY-MM-DD) in Vietnam time, the same day the API uses to expire postings
+ * (a posting stays open through its deadline day).
+ */
+function todayInVietnam(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 /** Số dòng mỗi trang — khớp `limit` mặc định của GET /api/admin/jobs. */
 const PAGE_SIZE = 10;
 
@@ -390,6 +403,12 @@ function AdminJobsPage() {
       toast.error(t("admin.jobs.field.positionRequired"));
       return;
     }
+    // An open posting needs a deadline of today or later; otherwise the API would expire it
+    // again right away.
+    if ((statusOverride ?? draft.status) === "open" && draft.deadline && draft.deadline < todayInVietnam()) {
+      toast.error(t("admin.jobs.deadlinePassed"));
+      return;
+    }
     const questionError = jobQuestionError(draft.extraFields);
     if (questionError) {
       toast.error(tr(questionError));
@@ -684,7 +703,13 @@ function AdminJobsPage() {
                       id="job-deadline"
                       type="date"
                       value={draft.deadline}
-                      onChange={(e) => patch({ deadline: e.target.value })}
+                      onChange={(e) => {
+                        const deadline = e.target.value;
+                        // Extending an expired posting to today or later reopens it.
+                        const reopen =
+                          draft.status === "expired" && Boolean(deadline) && deadline >= todayInVietnam();
+                        patch(reopen ? { deadline, status: "open" } : { deadline });
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
@@ -704,6 +729,9 @@ function AdminJobsPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {draft.status === "expired" && (
+                      <p className="text-xs text-muted-foreground">{t("admin.jobs.expiredHint")}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="job-headcount">{t("admin.jobs.field.headcount")}</Label>

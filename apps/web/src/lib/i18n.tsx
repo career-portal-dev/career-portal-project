@@ -554,6 +554,14 @@ const dict = {
   "admin.jobs.field.level": { vi: "Cấp bậc", en: "Level" },
   "admin.jobs.field.headcount": { vi: "Số lượng tuyển", en: "Headcount" },
   "admin.jobs.field.experience": { vi: "Kinh nghiệm", en: "Experience" },
+  "admin.jobs.deadlinePassed": {
+    vi: "Hạn nộp đã qua. Vui lòng gia hạn Hạn nộp từ hôm nay trở đi để giữ trạng thái Đang tuyển.",
+    en: "The deadline has passed. Set a deadline of today or later to keep the posting open.",
+  },
+  "admin.jobs.expiredHint": {
+    vi: "Tin đã hết hạn. Gia hạn Hạn nộp từ hôm nay trở đi để mở lại tin (chuyển về Đang tuyển).",
+    en: "This posting has expired. Set a deadline of today or later to reopen it (back to Open).",
+  },
   "admin.jobs.field.positionRequired": {
     vi: "Vui lòng chọn Vị trí từ Danh mục.",
     en: "Please choose a position from the catalogue.",
