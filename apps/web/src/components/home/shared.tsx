@@ -60,7 +60,8 @@ export function useHomeData() {
         if (!cancelled) {
           const liveJobs = result.jobs.filter(isPublicJob);
           setJobs(liveJobs);
-          setOpenCount(result.total);
+          // Same list as the jobs page (open, deadline not passed), so the numbers match.
+          setOpenCount(liveJobs.length);
         }
       })
       .catch(() => {

@@ -11,6 +11,7 @@ import {
 import { jobs as sampleJobs, type Job } from "@/data/jobs";
 import type { Localized } from "@/lib/i18n";
 import { useTaxonomies, type Taxonomies, type TaxonomyItem } from "@/lib/taxonomy-store";
+import { todayInVietnam } from "@/lib/vn-date";
 
 const STORAGE_KEY = "talenthub-jobs";
 
@@ -144,14 +145,19 @@ function normalize(raw: unknown): Job | null {
 }
 
 /** Postings visible on the career site: open and not past their deadline. */
+/**
+ * A posting shown on the public site and counted as an open role: "Đang tuyển" with a deadline
+ * of today or later (Vietnam time). The home page count and the jobs page list both use it, so
+ * they always match.
+ */
 export function isPublicJob(job: Job): boolean {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInVietnam();
   return job.status === "open" && /^\d{4}-\d{2}-\d{2}$/.test(job.deadline) && job.deadline >= today;
 }
 
 /** Flips expired postings ("open" past their deadline) to the expired status. */
 export function applyExpiry(list: Job[]): Job[] {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInVietnam();
   let changed = false;
   const next = list.map((job) => {
     if (job.status !== "open" || !job.deadline || job.deadline >= today) return job;

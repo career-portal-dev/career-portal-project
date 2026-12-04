@@ -57,6 +57,7 @@ import { fetchJobs, createJob, updateJob, deleteJob, toApiPayload, fetchJobTaxon
 import { requireAdminSession } from "@/lib/admin-route-guard";
 import { createRouteMeta } from "@/lib/route-meta";
 import { languageLabel } from "@/lib/language-config";
+import { todayInVietnam } from "@/lib/vn-date";
 
 const RichTextEditor = lazy(() =>
   import("@/components/admin/RichTextEditor").then((m) => ({ default: m.RichTextEditor })),
@@ -91,18 +92,6 @@ const statusVariant: Record<JobStatus, "default" | "secondary" | "outline" | "de
 
 const ALL = "__all__";
 
-/**
- * Today's date (YYYY-MM-DD) in Vietnam time, the same day the API uses to expire postings
- * (a posting stays open through its deadline day).
- */
-function todayInVietnam(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
 
 /** Số dòng mỗi trang — khớp `limit` mặc định của GET /api/admin/jobs. */
 const PAGE_SIZE = 10;
