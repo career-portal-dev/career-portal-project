@@ -14,13 +14,14 @@ export type Gender = (typeof GENDER_VALUES)[number];
 
 export const EXPERIENCE_YEARS_FIELD_ID = "experienceYears";
 export const GENDER_FIELD_ID = "gender";
+export const EDUCATION_FIELD_ID = "education";
 
 /** Upper bound for years of experience, to reject typos such as 2020. */
 export const EXPERIENCE_YEARS_MAX = 60;
 
 export type LockedFormFieldDefinition = {
   id: string;
-  type: "text" | "email" | "tel" | "textarea" | "number" | "radio" | "file";
+  type: "text" | "email" | "tel" | "textarea" | "number" | "radio" | "education" | "file";
   label: LocalizedText;
   placeholder?: LocalizedText;
   fullWidth: boolean;
@@ -37,6 +38,12 @@ export type LockedFormFieldDefinition = {
    * "always": always required; "never": always optional; "admin": admins choose.
    */
   required: "always" | "never" | "admin";
+  /**
+   * When the fixed field is missing but a question of this type exists (one an admin added
+   * before the field was fixed), that question becomes the fixed field, keeping its position
+   * and its hidden / required choices, instead of a second one being added.
+   */
+  adoptType?: string;
 };
 
 export const LOCKED_FORM_FIELDS: readonly LockedFormFieldDefinition[] = [
@@ -104,6 +111,17 @@ export const LOCKED_FORM_FIELDS: readonly LockedFormFieldDefinition[] = [
     required: "admin",
   },
   {
+    // Choices come from Danh mục > Trình độ học vấn; the answer is the level's code (ED1...).
+    id: EDUCATION_FIELD_ID,
+    type: "education",
+    label: { vi: "Trình độ học vấn", en: "Education level" },
+    fullWidth: false,
+    section: "profile",
+    canHide: true,
+    required: "admin",
+    adoptType: "education",
+  },
+  {
     id: "cv",
     type: "file",
     label: { vi: "Tải lên CV", en: "Upload your CV" },
@@ -167,6 +185,19 @@ export function withLockedFormFields<F extends FieldLike, S extends SectionLike<
       });
     }
     if (found) continue;
+    if (definition.adoptType) {
+      for (const section of next) {
+        const index = section.fields.findIndex(
+          (field) => (field as { type?: unknown }).type === definition.adoptType,
+        );
+        if (index < 0) continue;
+        const adopted = section.fields[index]!;
+        section.fields[index] = lockedField<F>(definition, adopted.required === true, adopted.hidden === true);
+        found = true;
+        break;
+      }
+      if (found) continue;
+    }
     const target =
       next.find((section) => section.id === definition.section) ??
       next.find((section) => !section.includeJobFields) ??

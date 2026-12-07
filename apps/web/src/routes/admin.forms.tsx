@@ -221,11 +221,14 @@ function FieldEditor({
                   <SelectValue>{tr(fieldTypeLabels[field.type])}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {fieldTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {tr(fieldTypeLabels[type])}
-                    </SelectItem>
-                  ))}
+                  {/* "Trình độ học vấn" is a fixed field now: not offered for new questions. */}
+                  {fieldTypes
+                    .filter((type) => type !== "education" || field.type === "education")
+                    .map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {tr(fieldTypeLabels[type])}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -429,6 +432,9 @@ function LockedFieldEditor({
               </span>
             )}
           </div>
+          {field.type === "education" && (
+            <p className="text-xs text-muted-foreground">{tr(copy.educationSource)}</p>
+          )}
           <p className="text-xs text-muted-foreground">
             {tr(canHide ? copy.lockedHint : copy.lockedAlwaysShown)}
           </p>
