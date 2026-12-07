@@ -28,6 +28,7 @@ import { adminSiteConfigRoutes } from "./routes/admin-site-config.routes";
 import { adminContactRoutes } from "./routes/admin-contacts.routes";
 import { adminActivityRoutes } from "./routes/admin-activity.routes";
 import { publicJobsRoutes } from "./routes/public-jobs.routes";
+import { integrationsRoutes } from "./routes/integrations.routes";
 import { adminTaxonomyService } from "./services/admin-taxonomy.service";
 import { adminFormConfigService } from "./services/admin-form-config.service";
 import { adminSiteConfigService } from "./services/admin-site-config.service";
@@ -62,6 +63,9 @@ app.use(cookieParser());
 // base64 data URLs), far above the 100 KB default. Only this admin route gets the larger limit;
 // keep it below maxAllowedContentLength in scripts/deploy/iis/api/web.config.
 app.use("/api/admin/site-config", express.json({ limit: "25mb" }));
+// HRIS integration: own body parsers (form-encoded OAuth token, 2 MB position sync), so it is
+// mounted before the default JSON parser.
+app.use("/api/integrations", integrationsRoutes);
 app.use(express.json());
 
 // Phục vụ file đã upload (ảnh bìa, CV). Trên IIS, request /uploads/* tới site web được

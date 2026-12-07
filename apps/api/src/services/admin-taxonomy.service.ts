@@ -1,4 +1,5 @@
 import { db } from "@career-portal/database";
+import { TAXONOMY_CODE_PATTERN } from "@career-portal/types";
 import {
   BaseService,
   readLocalized,
@@ -128,12 +129,9 @@ export class TaxonomyCodeError extends Error {
   }
 }
 
-/** Item codes: letters, digits, ".", "_" and "-", starting with a letter or digit, max 100. */
-const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
-
 function normalizeCode(value: string): string {
   const code = value.trim();
-  if (!CODE_PATTERN.test(code)) {
+  if (!TAXONOMY_CODE_PATTERN.test(code)) {
     throw new TaxonomyCodeError(
       "INVALID_CODE",
       "Code may only contain letters, digits, '.', '_' and '-' (max 100 characters)",
@@ -229,7 +227,8 @@ export class AdminTaxonomyService extends BaseService {
     }
   }
 
-  async create(type: string, label: Localized, requestedCode?: string): Promise<TaxonomyItemDto> {
+  /** `actor` is stored in usercreate_at ("admin" for the admin editor, "hris_sync" for HRIS). */
+  async create(type: string, label: Localized, requestedCode?: string, actor = "admin"): Promise<TaxonomyItemDto> {
     const normalized = enteredLocalized(label);
     const storedType = BUILT_IN_TYPES.includes(type as TaxonomyType) || type.startsWith("custom:")
       ? type
@@ -238,7 +237,7 @@ export class AdminTaxonomyService extends BaseService {
       const code = normalizeCode(requestedCode);
       await this.claimCode(code, `${storedType}-${code}`);
       const row = await db.taxonomy.create({
-        data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: "admin" },
+        data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: actor },
       });
       return readItem(row, true);
     }
@@ -249,7 +248,7 @@ export class AdminTaxonomyService extends BaseService {
 
     while (true) {
       try {
-        const row = await db.taxonomy.create({ data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: "admin" } });
+        const row = await db.taxonomy.create({ data: { code, type: storedType, name: normalized, slug: `${storedType}-${code}`, usercreate_at: actor } });
         return readItem(row, true);
       } catch (error) {
         if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "P2002") throw error;

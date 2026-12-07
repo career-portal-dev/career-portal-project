@@ -145,7 +145,7 @@ Các bước dưới đây mô tả cấu hình máy chủ; cần xác nhận ph
 
 1. Cài Git, Bun phiên bản `1.3.13` và PostgreSQL; tạo database/user riêng cho ứng dụng. Giới hạn quyền user database ở database/schema cần thiết.
 2. Checkout mã nguồn vào thư mục ứng dụng, ví dụ `C:\apps\career-portal`, rồi chạy `bun install --frozen-lockfile`.
-3. Cấu hình biến môi trường production cho API: `NODE_ENV=production`, `PORT`, `DATABASE_URL`, `CLIENT_URL` là URL HTTPS của website, `JWT_SECRET` (ít nhất 32 bytes), `JWT_ISSUER`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL_DAYS`, và `INITIAL_ADMIN_PASSWORD` nếu cần seed admin lần đầu. Không lưu secrets trong source control.
+3. Cấu hình biến môi trường production cho API: `NODE_ENV=production`, `PORT`, `DATABASE_URL`, `CLIENT_URL` là URL HTTPS của website, `JWT_SECRET` (ít nhất 32 bytes), `JWT_ISSUER`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL_DAYS`, và `INITIAL_ADMIN_PASSWORD` nếu cần seed admin lần đầu. Tích hợp HRIS (tùy chọn): `HRIS_CLIENT_ID`, `HRIS_CLIENT_SECRET` (ít nhất 32 ký tự), `HRIS_TOKEN_TTL` — xem mục "Tích hợp HRIS" trong `scripts/deploy/iis/README.md`. Không lưu secrets trong source control.
 4. Chọn Nitro preset hỗ trợ target Windows/Bun/Node của bạn; build và kiểm tra artifact theo tài liệu preset. Không chạy `bun run dev` trên production.
 5. Chạy migrations đã được kiểm tra bằng `bun run db:migrate:prod`. Nếu khởi tạo lần đầu, thiết lập mật khẩu admin mạnh rồi chạy seed production có kiểm soát.
 6. Đăng ký API và web runtime như Windows Services bằng service manager được tổ chức phê duyệt. Thiết lập working directory, biến môi trường, tự khởi động lại khi lỗi và log rotation; chỉ bind cổng nội bộ.

@@ -132,6 +132,83 @@ Như vậy Node không bị tắt khi không có người truy cập.
    Cách an toàn: tạo file `app_offline.htm` trong `web\` và `api\` trước khi chép (IIS dừng Node), chép xong thì xóa file đó.
 2. Mở site. API tự chạy migration khi khởi động lại.
 
+## Tích hợp HRIS (đồng bộ Chức danh → Vị trí)
+
+HRIS gọi API của website để đẩy toàn bộ danh mục Chức danh sang **Danh mục > Vị trí**, đối chiếu theo mã:
+mã đã có thì bỏ qua (không đổi tên), mã chưa có thì tạo Vị trí mới. API không sửa, không ẩn, không xóa Vị trí nào.
+
+### Bật tích hợp
+
+Thêm vào `data\api.env`, rồi Recycle application pool:
+
+```ini
+HRIS_CLIENT_ID="hris"
+HRIS_CLIENT_SECRET="<chuỗi ngẫu nhiên, ít nhất 32 ký tự>"
+# HRIS_TOKEN_TTL="1h"
+```
+
+- Tạo secret: `[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))` trong PowerShell, hoặc trình tạo mật khẩu.
+- Giao `HRIS_CLIENT_ID` / `HRIS_CLIENT_SECRET` cho đội HRIS qua kênh an toàn. Đổi secret = sửa `api.env` + Recycle; token cũ vẫn dùng được tới khi hết hạn.
+
+### API cho đội HRIS
+
+Thay `https://career.example.com` bằng địa chỉ website; `/api` là tên ứng dụng ở bước 5.
+
+**1. Lấy access token** (OAuth 2.0 Client Credentials):
+
+```bash
+curl -X POST https://career.example.com/api/integrations/oauth/token \
+  -u "hris:<client_secret>" \
+  -d "grant_type=client_credentials&scope=positions:write"
+```
+
+```json
+{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write" }
+```
+
+Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
+
+**2. Đồng bộ Chức danh** (gửi cả danh mục, tối đa 5000 dòng, body tối đa 2 MB):
+
+```bash
+curl -X POST https://career.example.com/api/integrations/hris/positions/sync \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"code":"CD001","name":"Chuyên viên Tuyển dụng","nameEn":"Recruitment Specialist"}]}'
+```
+
+- `code` (bắt buộc): chữ, số, `.`, `_`, `-`, bắt đầu bằng chữ hoặc số, tối đa 100 ký tự.
+- `name` (bắt buộc): tên tiếng Việt. `nameEn`: tên tiếng Anh; để trống thì website hiển thị tên tiếng Việt.
+
+```json
+{
+  "success": true,
+  "data": {
+    "total": 3, "created": 1, "existing": 1, "failed": 1,
+    "results": [
+      { "code": "CD001", "status": "created", "id": "..." },
+      { "code": "CD002", "status": "exists", "id": "..." },
+      { "code": "ED1", "status": "failed", "reason": "CODE_USED_BY_OTHER_CATALOG" }
+    ]
+  }
+}
+```
+
+Lỗi từng dòng (`reason`) không làm hỏng cả lô: `INVALID_CODE`, `NAME_REQUIRED`, `INVALID_NAME_EN`,
+`DUPLICATE_IN_REQUEST` (mã lặp trong cùng lô; dòng đầu vẫn được xử lý), `CODE_USED_BY_OTHER_CATALOG`
+(mã đang dùng ở danh mục khác, ví dụ Trình độ học vấn). Gửi lại cùng danh mục bao nhiêu lần cũng cho kết quả như nhau.
+
+| HTTP | `error` / `code` | Ý nghĩa |
+| --- | --- | --- |
+| 400 | `unsupported_grant_type`, `invalid_scope` | Sai `grant_type` / `scope` khi lấy token |
+| 401 | `invalid_client` | Sai client id / secret |
+| 401 | `invalid_request`, `invalid_token` | Thiếu, sai hoặc hết hạn access token |
+| 403 | `insufficient_scope` | Token không có scope `positions:write` |
+| 429 | `slow_down` | Sai client 10 lần trong 1 phút từ cùng IP; chờ `Retry-After` giây |
+| 503 | `temporarily_unavailable` | Server chưa cấu hình `HRIS_CLIENT_ID` / `HRIS_CLIENT_SECRET` |
+| 400 | `VALIDATION_ERROR` | Body sai định dạng: không có `items`, rỗng, hoặc quá 5000 dòng |
+| 413 | `PAYLOAD_TOO_LARGE` | Body lớn hơn 2 MB |
+
 ## Kiểm tra sự cố
 
 | Hiện tượng | Xem / xử lý |

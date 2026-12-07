@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { TAXONOMY_CODE_PATTERN } from "@career-portal/types";
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -47,9 +48,6 @@ const builtInGroups: { key: AdminTaxonomyKey; label: TranslationKey; usedByJobs:
 
 type Taxonomies = AdminTaxonomies;
 type TaxonomyKey = AdminTaxonomyKey;
-
-/** Same rule as the API: letters, digits, ".", "_" and "-", starting with a letter or digit. */
-const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 const codeCopy = {
   label: { vi: "Mã", en: "Code" },
@@ -123,7 +121,7 @@ function AdminTaxonomiesPage() {
       toast.error(tr(codeCopy.required));
       return;
     }
-    if (trimmedCode && !CODE_PATTERN.test(trimmedCode)) {
+    if (trimmedCode && !TAXONOMY_CODE_PATTERN.test(trimmedCode)) {
       toast.error(tr(codeCopy.invalid));
       return;
     }
