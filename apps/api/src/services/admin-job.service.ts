@@ -277,9 +277,15 @@ async function uniqueJobSlug(title: string, exceptId?: string): Promise<string> 
  */
 async function expireIfOverdue<T extends { id: string; status: string }>(job: T): Promise<T> {
   if (job.status !== "OPEN") return job;
-  const expired = await expireOverdueJobs();
-  if (expired === 0) return job;
-  return ((await db.job.findFirst({ where: { id: job.id } })) as T | null) ?? job;
+  try {
+    const expired = await expireOverdueJobs();
+    if (expired === 0) return job;
+    return ((await db.job.findFirst({ where: { id: job.id } })) as T | null) ?? job;
+  } catch (error) {
+    // The save itself succeeded; a failed expiry check must not turn it into an error.
+    console.error("[job-expiry] check after save failed:", error);
+    return job;
+  }
 }
 
 /** Gắn taxonomy info, hỗ trợ nhiều location ID nối bằng dấu phẩy. */

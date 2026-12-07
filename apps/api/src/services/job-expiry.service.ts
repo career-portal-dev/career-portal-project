@@ -1,7 +1,7 @@
 import { db } from "@career-portal/database";
 
-/** Deadlines are calendar dates in Vietnam time. */
-const DEADLINE_TIME_ZONE = "Asia/Ho_Chi_Minh";
+/** Deadlines are calendar dates in Vietnam time: UTC+7 all year (no daylight saving). */
+const VIETNAM_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 /** How often the API checks for overdue postings while it runs. */
 const EXPIRE_INTERVAL_MS = 10 * 60 * 1000;
@@ -12,15 +12,13 @@ const READ_THROTTLE_MS = 60 * 1000;
 /** Marks rows changed by this check, like system_seed / system_delete. */
 const EXPIRE_ACTOR = "system_expire";
 
-/** Today's date (YYYY-MM-DD) in Vietnam time. */
+/**
+ * Today's date (YYYY-MM-DD) in Vietnam time. Computed from the UTC offset rather than with
+ * Intl locale formatting, whose output depends on the server's Node/ICU data (on one IIS
+ * server "en-CA" did not give YYYY-MM-DD, which made the deadline an Invalid Date).
+ */
 function todayInVietnam(now: Date): string {
-  // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: DEADLINE_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  return new Date(now.getTime() + VIETNAM_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /**

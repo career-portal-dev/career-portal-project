@@ -1,16 +1,14 @@
-/** Job deadlines are calendar dates in Vietnam time (the API expires postings the same way). */
-const DEADLINE_TIME_ZONE = "Asia/Ho_Chi_Minh";
+/**
+ * Job deadlines are calendar dates in Vietnam time (the API expires postings the same way):
+ * UTC+7 all year, Vietnam has no daylight saving.
+ */
+const VIETNAM_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 /**
  * Today's date (YYYY-MM-DD) in Vietnam time. A posting stays open through its deadline day,
  * so it is live while `deadline >= todayInVietnam()`.
  */
 export function todayInVietnam(now: Date = new Date()): string {
-  // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: DEADLINE_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  // Not Intl locale formatting: its output depends on the browser / Node ICU data.
+  return new Date(now.getTime() + VIETNAM_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
