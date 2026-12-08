@@ -124,6 +124,7 @@ model Requisition {
   /// Position from Danh mục > Vị trí (taxonomy type "position"); null when not set.
   positionId      String?   @db.VarChar(100)
   deadline        DateTime?
+  status          RequisitionStatus @default(Waiting)
   created_at      DateTime  @default(now())
   updated_at      DateTime  @updatedAt
   usercreate_at   String?   @db.VarChar(255)
@@ -298,6 +299,16 @@ enum CandidateExternalStatus {
 enum Gender {
   Male
   Female
+}
+
+enum RequisitionStatus {
+  Waiting
+  Approved
+  Submited
+  Rejected
+  Complete
+  NonComplete
+  Cancelled
 }
 
 enum ContactStatus {
