@@ -22,6 +22,7 @@ import { Route as AdminFormsRouteImport } from './routes/admin.forms'
 import { Route as AdminJobsRouteImport } from './routes/admin.jobs'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminNewsRouteImport } from './routes/admin.news'
+import { Route as AdminRequisitionsRouteImport } from './routes/admin.requisitions'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminTaxonomiesRouteImport } from './routes/admin.taxonomies'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -96,6 +97,11 @@ const AdminNewsRoute = AdminNewsRouteImport.update({
   path: '/admin/news',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRequisitionsRoute = AdminRequisitionsRouteImport.update({
+  id: '/admin/requisitions',
+  path: '/admin/requisitions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/admin/settings',
   path: '/admin/settings',
@@ -150,6 +156,7 @@ export interface FileRoutesByFullPath {
   '/admin/jobs': typeof AdminJobsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/news': typeof AdminNewsRoute
+  '/admin/requisitions': typeof AdminRequisitionsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/taxonomies': typeof AdminTaxonomiesRoute
   '/admin/users': typeof AdminUsersRoute
@@ -173,6 +180,7 @@ export interface FileRoutesByTo {
   '/admin/jobs': typeof AdminJobsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/news': typeof AdminNewsRoute
+  '/admin/requisitions': typeof AdminRequisitionsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/taxonomies': typeof AdminTaxonomiesRoute
   '/admin/users': typeof AdminUsersRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/admin/jobs': typeof AdminJobsRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/news': typeof AdminNewsRoute
+  '/admin/requisitions': typeof AdminRequisitionsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/taxonomies': typeof AdminTaxonomiesRoute
   '/admin/users': typeof AdminUsersRoute
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | '/admin/jobs'
     | '/admin/login'
     | '/admin/news'
+    | '/admin/requisitions'
     | '/admin/settings'
     | '/admin/taxonomies'
     | '/admin/users'
@@ -245,6 +255,7 @@ export interface FileRouteTypes {
     | '/admin/jobs'
     | '/admin/login'
     | '/admin/news'
+    | '/admin/requisitions'
     | '/admin/settings'
     | '/admin/taxonomies'
     | '/admin/users'
@@ -268,6 +279,7 @@ export interface FileRouteTypes {
     | '/admin/jobs'
     | '/admin/login'
     | '/admin/news'
+    | '/admin/requisitions'
     | '/admin/settings'
     | '/admin/taxonomies'
     | '/admin/users'
@@ -292,6 +304,7 @@ export interface RootRouteChildren {
   AdminJobsRoute: typeof AdminJobsRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminNewsRoute: typeof AdminNewsRoute
+  AdminRequisitionsRoute: typeof AdminRequisitionsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTaxonomiesRoute: typeof AdminTaxonomiesRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNewsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/requisitions': {
+      id: '/admin/requisitions'
+      path: '/admin/requisitions'
+      fullPath: '/admin/requisitions'
+      preLoaderRoute: typeof AdminRequisitionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/settings': {
       id: '/admin/settings'
       path: '/admin/settings'
@@ -468,6 +488,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminJobsRoute: AdminJobsRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminNewsRoute: AdminNewsRoute,
+  AdminRequisitionsRoute: AdminRequisitionsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTaxonomiesRoute: AdminTaxonomiesRoute,
   AdminUsersRoute: AdminUsersRoute,

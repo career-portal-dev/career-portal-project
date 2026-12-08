@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Briefcase,
+  ClipboardList,
   FormInput,
   LayoutDashboard,
   ListTree,
@@ -32,6 +33,13 @@ const navItems = [
     section: "overview",
   },
   { to: "/admin/jobs", key: "admin.nav.jobs", icon: Briefcase, exact: false, section: "jobs" },
+  {
+    to: "/admin/requisitions",
+    key: "admin.nav.requisitions",
+    icon: ClipboardList,
+    exact: false,
+    section: "jobs",
+  },
   {
     to: "/admin/candidates",
     key: "admin.nav.candidates",

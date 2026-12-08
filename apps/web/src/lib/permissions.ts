@@ -41,6 +41,8 @@ export function sectionForPath(pathname: string): AdminSection {
   const slug = clean.replace("/admin/", "").split("/")[0] ?? "";
   const map: Record<string, AdminSection> = {
     jobs: "jobs",
+    // Đề xuất tuyển dụng nằm dưới Tin tuyển dụng: cùng quyền truy cập.
+    requisitions: "jobs",
     candidates: "candidates",
     news: "news",
     forms: "forms",

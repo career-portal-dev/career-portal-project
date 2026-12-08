@@ -199,6 +199,7 @@ const dict = {
   },
   "admin.nav.overview": { vi: "Tổng quan", en: "Overview" },
   "admin.nav.jobs": { vi: "Tin tuyển dụng", en: "Job postings" },
+  "admin.nav.requisitions": { vi: "Đề xuất tuyển dụng", en: "Requisitions" },
   "admin.nav.candidates": { vi: "Ứng viên", en: "Candidates" },
   "admin.backToSite": { vi: "Về cổng việc làm", en: "Back to career site" },
   "admin.kpi.openJobs": { vi: "Tin đang tuyển", en: "Open postings" },
@@ -220,6 +221,11 @@ const dict = {
   "admin.activity.title": { vi: "Hoạt động gần đây", en: "Recent activity" },
   "admin.jobs.title": { vi: "Tin tuyển dụng", en: "Job postings" },
   "admin.jobs.meta.title": { vi: "Tin tuyển dụng", en: "Job Postings" },
+  "admin.requisitions.meta.title": { vi: "Đề xuất tuyển dụng", en: "Requisitions" },
+  "admin.requisitions.meta.description": {
+    vi: "Quản lý đề xuất tuyển dụng: tạo, chỉnh sửa và theo dõi trạng thái phê duyệt.",
+    en: "Manage hiring requisitions: create, edit, and track their approval status.",
+  },
   "admin.dashboard.meta.title": { vi: "Tổng quan tuyển dụng", en: "Recruitment overview" },
   "admin.dashboard.meta.description": {
     vi: "Bảng điều khiển HR: số liệu ứng tuyển theo tin tuyển dụng và phễu ứng viên.",

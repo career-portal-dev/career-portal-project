@@ -19,6 +19,7 @@ import {
   parseGender,
 } from "@career-portal/types";
 import { adminJobsRoutes } from "./routes/admin-jobs.routes";
+import { adminRequisitionRoutes } from "./routes/admin-requisitions.routes";
 import { adminCandidateRoutes } from "./routes/admin-candidates.routes";
 import { adminUserRoutes } from "./routes/admin-users.routes";
 import { adminNewsRoutes } from "./routes/admin-news.routes";
@@ -378,6 +379,7 @@ app.use("/api/auth", authRoutes);
 
 // API Admin: CRUD routes
 app.use("/api/admin/jobs", adminJobsRoutes);
+app.use("/api/admin/requisitions", adminRequisitionRoutes);
 app.use("/api/admin/candidates", adminCandidateRoutes);
 app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin/contacts", adminContactRoutes);
