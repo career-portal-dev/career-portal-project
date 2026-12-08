@@ -41,6 +41,8 @@ export type Job = {
   /** Vị trí (Danh mục > Vị trí) */
   positionId?: string | undefined;
   position?: Localized | undefined;
+  /** Đề xuất tuyển dụng (requisition id) */
+  requisitionId?: string | undefined;
   /** Ngôn ngữ yêu cầu */
   languages?: Localized | undefined;
   /** Người phụ trách tuyển dụng */

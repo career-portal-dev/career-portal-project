@@ -40,6 +40,7 @@ import { useI18n, type Localized } from "@/lib/i18n";
 import { createRouteMeta } from "@/lib/route-meta";
 import {
   REQUISITION_STATUSES,
+  REQUISITION_STATUS_LABELS as statusLabels,
   createAdminRequisition,
   deleteAdminRequisition,
   fetchAdminRequisitions,
@@ -58,16 +59,6 @@ export const Route = createFileRoute("/admin/requisitions")({
   }),
   component: AdminRequisitionsPage,
 });
-
-const statusLabels: Record<RequisitionStatus, Localized> = {
-  Waiting: { vi: "Chờ duyệt", en: "Waiting" },
-  Approved: { vi: "Đã duyệt", en: "Approved" },
-  Submited: { vi: "Đã gửi", en: "Submitted" },
-  Rejected: { vi: "Từ chối", en: "Rejected" },
-  Complete: { vi: "Hoàn thành", en: "Complete" },
-  NonComplete: { vi: "Chưa hoàn thành", en: "Not complete" },
-  Cancelled: { vi: "Đã hủy", en: "Cancelled" },
-};
 
 const statusVariant: Record<RequisitionStatus, "default" | "secondary" | "outline" | "destructive"> = {
   Waiting: "secondary",

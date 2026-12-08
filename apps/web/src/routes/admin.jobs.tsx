@@ -53,7 +53,16 @@ import { useI18n, type Localized } from "@/lib/i18n";
 
 import { emptyJob } from "@/lib/jobs-store";
 import { useTaxonomies, type TaxonomyKey } from "@/lib/taxonomy-store";
-import { fetchJobs, createJob, updateJob, deleteJob, toApiPayload, fetchJobTaxonomies } from "@/lib/api/jobs";
+import {
+  fetchJobs,
+  createJob,
+  updateJob,
+  deleteJob,
+  toApiPayload,
+  fetchJobTaxonomies,
+  fetchJobRequisitions,
+  type ApiJobRequisitionOption,
+} from "@/lib/api/jobs";
 import { requireAdminSession } from "@/lib/admin-route-guard";
 import { createRouteMeta } from "@/lib/route-meta";
 import { languageLabel } from "@/lib/language-config";
@@ -208,6 +217,56 @@ function TaxonomyField({
         </SelectContent>
       </Select>
       {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+    </div>
+  );
+}
+
+/** Select value of the "none" item (a Radix SelectItem cannot have an empty value). */
+const NO_REQUISITION = "__none__";
+
+/** Label of a requisition option: "code · name". */
+function requisitionText(option: ApiJobRequisitionOption): string {
+  return [option.code, option.name].filter(Boolean).join(" · ");
+}
+
+/** Select of Đề xuất tuyển dụng, built like the Vị trí select (TaxonomyField). */
+function RequisitionField({
+  options,
+  valueId,
+  onChange,
+}: {
+  options: ApiJobRequisitionOption[];
+  valueId?: string | undefined;
+  onChange: (next: ApiJobRequisitionOption | null) => void;
+}) {
+  const { t } = useI18n();
+  const label = t("admin.jobs.field.requisition");
+  const missing = Boolean(valueId) && options.length > 0 && !options.some((option) => option.id === valueId);
+
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Select
+        value={valueId ?? ""}
+        onValueChange={(next) =>
+          onChange(next === NO_REQUISITION ? null : (options.find((option) => option.id === next) ?? null))
+        }
+      >
+        <SelectTrigger aria-label={label}>
+          <SelectValue placeholder={label} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_REQUISITION}>{t("admin.jobs.field.requisitionNone")}</SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {requisitionText(option) || option.id}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div className="text-xs text-muted-foreground">
+        {missing ? t("admin.jobs.field.requisitionMissing") : t("admin.jobs.field.requisitionHint")}
+      </div>
     </div>
   );
 }
@@ -385,6 +444,59 @@ function AdminJobsPage() {
 
   const patch = (partial: Partial<Job>) =>
     setDraft((current) => (current ? { ...current, ...partial } : current));
+
+  // Đề xuất tuyển dụng, reloaded each time the form opens (HRIS may have synced new ones).
+  const [requisitionOptions, setRequisitionOptions] = useState<ApiJobRequisitionOption[]>([]);
+  const formOpen = draft !== null;
+  useEffect(() => {
+    if (!formOpen) return;
+    let cancelled = false;
+    fetchJobRequisitions()
+      .then((result) => {
+        if (!cancelled) setRequisitionOptions(result);
+      })
+      .catch(() => toast.error(t("settings.storageNote")));
+    return () => {
+      cancelled = true;
+    };
+  }, [formOpen, t]);
+
+  /** Picking a requisition also fills in its Vị trí (and so the job title), when it has one. */
+  const pickRequisition = (requisition: ApiJobRequisitionOption | null) => {
+    const position = requisition?.positionId
+      ? taxOptions.positions.find((option) => option.id === requisition.positionId)
+      : undefined;
+    patch({
+      requisitionId: requisition?.id,
+      ...(position && {
+        positionId: position.id,
+        position: { ...position.label },
+        title: { vi: position.label.vi || position.label.en, en: position.label.en || position.label.vi },
+      }),
+    });
+  };
+
+  /**
+   * Vị trí choices: only the selected requisition's position when it has one in Danh mục > Vị trí,
+   * otherwise the whole catalogue. A position the posting already has stays listed, so an older
+   * posting whose position differs from its requisition's still shows it.
+   */
+  const draftRequisitionId = draft?.requisitionId;
+  const draftPositionId = draft?.positionId;
+  const positionOptions = useMemo(() => {
+    const requisition = draftRequisitionId
+      ? requisitionOptions.find((option) => option.id === draftRequisitionId)
+      : undefined;
+    const linked = requisition?.positionId
+      ? taxOptions.positions.find((option) => option.id === requisition.positionId)
+      : undefined;
+    if (!linked) return taxOptions.positions;
+    const current =
+      draftPositionId && draftPositionId !== linked.id
+        ? taxOptions.positions.find((option) => option.id === draftPositionId)
+        : undefined;
+    return current ? [linked, current] : [linked];
+  }, [draftRequisitionId, draftPositionId, requisitionOptions, taxOptions.positions]);
 
   const submit = async (statusOverride?: JobStatus) => {
     if (!draft || isSaving) return;
@@ -637,9 +749,14 @@ function AdminJobsPage() {
                       {t("admin.jobs.group.basic") || "Thông tin cơ bản"}
                     </p>
                   </div>
+                <RequisitionField
+                  options={requisitionOptions}
+                  valueId={draft.requisitionId}
+                  onChange={pickRequisition}
+                />
                 <TaxonomyField
                   label={t("admin.jobs.col.title")}
-                  options={taxOptions.positions}
+                  options={positionOptions}
                   valueId={draft.positionId || undefined}
                   onChange={(positionId, position) =>
                     // The position name is the job title (the API derives it the same way).

@@ -1,9 +1,21 @@
 import type { RequisitionStatus } from "@career-portal/types";
 import { apiRequest } from "@/lib/api/request";
+import type { Localized } from "@/lib/i18n";
 
 export { REQUISITION_STATUSES, type RequisitionStatus } from "@career-portal/types";
 
 const BASE = "/api/admin/requisitions";
+
+/** Display names of the requisition statuses (admin requisitions page, job form). */
+export const REQUISITION_STATUS_LABELS: Record<RequisitionStatus, Localized> = {
+  Waiting: { vi: "Chờ duyệt", en: "Waiting" },
+  Approved: { vi: "Đã duyệt", en: "Approved" },
+  Submited: { vi: "Đã gửi", en: "Submitted" },
+  Rejected: { vi: "Từ chối", en: "Rejected" },
+  Complete: { vi: "Hoàn thành", en: "Complete" },
+  NonComplete: { vi: "Chưa hoàn thành", en: "Not complete" },
+  Cancelled: { vi: "Đã hủy", en: "Cancelled" },
+};
 
 export type AdminRequisition = {
   id: string;

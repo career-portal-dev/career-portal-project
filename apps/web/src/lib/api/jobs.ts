@@ -8,6 +8,7 @@
  * nên module này chịu trách nhiệm map hai chiều.
  */
 
+import type { RequisitionStatus } from "@career-portal/types";
 import type { DynamicField, Job, JobStatus } from "@/data/jobs";
 import type { Localized } from "@/lib/i18n";
 import { apiRequest } from "@/lib/api/request";
@@ -35,6 +36,8 @@ export interface ApiJobPayload {
   experienceId?: string;
   /** Danh mục > Vị trí (taxonomy id); null clears it. */
   positionId?: string | null;
+  /** Đề xuất tuyển dụng (requisition id); null clears it. */
+  requisitionId?: string | null;
   level?: LocalizedInput | string | null;
   languages?: LocalizedInput | string | null;
   status?: ApiJobStatus;
@@ -71,6 +74,7 @@ export interface ApiJob {
   experienceId?: string | null;
   experience?: unknown;
   positionId?: string | null;
+  requisitionId?: string | null;
   languages?: unknown;
   contactName?: string | null;
   contactEmail?: string | null;
@@ -215,6 +219,7 @@ export function mapApiJob(raw: ApiJob): Job {
     experience: raw.experienceInfo?.label ?? (raw.experience ? asLocalized(raw.experience) : undefined),
     positionId,
     position: raw.positionInfo?.label,
+    requisitionId: raw.requisitionId ?? undefined,
     languages: raw.languages ? asLocalized(raw.languages) : undefined,
     contactName: raw.contactName ?? undefined,
     contactEmail: raw.contactEmail ?? undefined,
@@ -252,6 +257,7 @@ export function toApiPayload(job: Job, statusOverride?: JobStatus): ApiJobPayloa
   if (job.experienceId) payload.experienceId = job.experienceId;
   // Always sent so clearing the position on edit also clears it in the database.
   payload.positionId = job.positionId || null;
+  payload.requisitionId = job.requisitionId || null;
   const hasLevel = Boolean(job.level.vi?.trim() || job.level.en?.trim());
   payload.level = hasLevel ? { en: job.level.en, vi: job.level.vi } : null;
   const languageValue = job.languages;
@@ -350,6 +356,20 @@ export async function fetchJobTaxonomies(): Promise<{
   positions: ApiTaxonomyInfo[];
 }> {
   return request(`${API_BASE}/taxonomies`);
+}
+
+/** Đề xuất tuyển dụng offered in the job form. */
+export interface ApiJobRequisitionOption {
+  id: string;
+  code: string | null;
+  name: string | null;
+  positionId: string | null;
+  status: RequisitionStatus;
+}
+
+/** GET /api/admin/jobs/requisitions — Đề xuất tuyển dụng (newest first) for the job form. */
+export async function fetchJobRequisitions(): Promise<ApiJobRequisitionOption[]> {
+  return (await request<ApiJobRequisitionOption[] | null>(`${API_BASE}/requisitions`)) ?? [];
 }
 
 /** DELETE /api/admin/jobs/:id — xoá job. */

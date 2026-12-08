@@ -89,6 +89,8 @@ model Job {
   experience     Json?
   /// Position from Danh mục > Vị trí (taxonomy type "position"); null when not set.
   positionId     String?       @db.VarChar(100)
+  /// Đề xuất tuyển dụng (requisitions) the posting recruits for; null when not set.
+  requisitionId  String?       @db.VarChar(100)
   languages      Json?
   contactName    String?
   contactEmail   String?
@@ -109,11 +111,13 @@ model Job {
   salaryTaxonomy   Taxonomy? @relation("JobSalary", fields: [salaryId], references: [id])
   experienceTaxonomy Taxonomy? @relation("JobExperience", fields: [experienceId], references: [id])
   positionTaxonomy Taxonomy?   @relation("JobPosition", fields: [positionId], references: [id])
+  requisition      Requisition? @relation(fields: [requisitionId], references: [id])
   // locationIds giữ nhiều taxonomy id nối bằng dấu phẩy nên không khai báo relation.
 
   @@index([salaryId])
   @@index([experienceId])
   @@index([positionId])
+  @@index([requisitionId])
   @@map("jobs")
 }
 
@@ -131,6 +135,7 @@ model Requisition {
   userupdated_at  String?   @db.VarChar(255)
   isdelete        Boolean   @default(false)
   positionTaxonomy Taxonomy? @relation("RequisitionPosition", fields: [positionId], references: [id])
+  jobs            Job[]
 
   @@index([positionId])
   @@map("requisitions")

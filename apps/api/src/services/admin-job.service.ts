@@ -246,6 +246,28 @@ async function readPositionId(value: string | null | undefined): Promise<string 
 }
 
 /**
+ * requisitionId from a create/update payload: undefined = not sent (keep), null/"" = clear,
+ * otherwise the id of an Đề xuất tuyển dụng that is not deleted.
+ */
+async function readRequisitionId(value: string | null | undefined): Promise<string | null | undefined> {
+  if (value === undefined) return undefined;
+  if (value === null || !value.trim()) return null;
+  // findFirst goes through the db extension, which skips soft-deleted rows.
+  const requisition = await db.requisition.findFirst({ where: { id: value.trim() }, select: { id: true } });
+  if (!requisition) throw new Error(`Invalid requisitionId: requisition "${value}" not found`);
+  return requisition.id;
+}
+
+/** Đề xuất tuyển dụng offered in the job form. */
+export type JobRequisitionOption = {
+  id: string;
+  code: string | null;
+  name: string | null;
+  positionId: string | null;
+  status: string;
+};
+
+/**
  * The job title comes from the selected position (Danh mục > Vị trí): its name, with an empty
  * language falling back to the other one (the slug is built from the English title).
  */
@@ -511,6 +533,7 @@ export class AdminJobService extends BaseService {
       ? await assertValidTaxonomyId(data.experienceId, "experience", "experienceId")
       : undefined;
     const positionId = await readPositionId(data.positionId);
+    const requisitionId = await readRequisitionId(data.requisitionId);
     const title = positionId ? await positionTitle(positionId) : data.title;
 
     const deadline = parseDeadline(data.deadline);
@@ -543,6 +566,7 @@ export class AdminJobService extends BaseService {
         ...(salaryId !== undefined && { salaryId }),
         ...(experienceId !== undefined && { experienceId }),
         ...(positionId && { positionId }),
+        ...(requisitionId && { requisitionId }),
       },
     });
 
@@ -568,6 +592,7 @@ export class AdminJobService extends BaseService {
       ? await assertValidTaxonomyId(data.experienceId, "experience", "experienceId")
       : undefined;
     const positionId = await readPositionId(data.positionId);
+    const requisitionId = await readRequisitionId(data.requisitionId);
     const title = positionId ? await positionTitle(positionId) : data.title;
 
     const deadline = parseDeadline(data.deadline);
@@ -596,6 +621,7 @@ export class AdminJobService extends BaseService {
       ...(salaryId && { salaryId }),
       ...(experienceId && { experienceId }),
       ...(positionId !== undefined && { positionId }),
+      ...(requisitionId !== undefined && { requisitionId }),
     };
 
     const job = await db.job.update({
@@ -622,6 +648,15 @@ export class AdminJobService extends BaseService {
       where: { id },
       data: softDeleteData("system_delete"),
     });
+  }
+
+  /** Đề xuất tuyển dụng for the job form, newest first (soft-deleted ones are skipped). */
+  async getRequisitionOptions(): Promise<JobRequisitionOption[]> {
+    const rows = await db.requisition.findMany({
+      orderBy: { created_at: "desc" },
+      select: { id: true, code: true, requisitionname: true, positionId: true, status: true },
+    });
+    return rows.map(({ requisitionname, ...row }) => ({ ...row, name: requisitionname }));
   }
 
   /**

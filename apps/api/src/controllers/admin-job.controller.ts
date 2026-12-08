@@ -14,6 +14,7 @@ export class AdminJobController {
     this.update = this.update.bind(this);
     this.delete = this.delete.bind(this);
     this.taxonomies = this.taxonomies.bind(this);
+    this.requisitions = this.requisitions.bind(this);
   }
 
   async getPaginated(req: Request, res: Response) {
@@ -90,6 +91,7 @@ export class AdminJobController {
         salaryId: req.body.salaryId,
         experienceId: req.body.experienceId,
         positionId: req.body.positionId,
+        requisitionId: req.body.requisitionId,
         level: req.body.level,
         languages: req.body.languages,
         status: req.body.status,
@@ -132,6 +134,7 @@ export class AdminJobController {
         salaryId: req.body.salaryId,
         experienceId: req.body.experienceId,
         positionId: req.body.positionId,
+        requisitionId: req.body.requisitionId,
         level: req.body.level,
         languages: req.body.languages,
         status: req.body.status,
@@ -172,6 +175,19 @@ export class AdminJobController {
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : "Failed to delete job",
+      });
+    }
+  }
+
+  /** Đề xuất tuyển dụng for the job form's select. */
+  async requisitions(_req: Request, res: Response) {
+    try {
+      res.json({ success: true, data: await this.service.getRequisitionOptions() });
+    } catch (error) {
+      console.error("GET /api/admin/jobs/requisitions error:", error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to fetch requisitions",
       });
     }
   }

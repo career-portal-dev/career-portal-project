@@ -13,6 +13,9 @@ adminJobsRoutes.get("/", adminJobController.getPaginated);
 // GET /api/admin/jobs/taxonomies — danh mục cho form (phải khai báo TRƯỚC "/:id")
 adminJobsRoutes.get("/taxonomies", adminJobController.taxonomies);
 
+// GET /api/admin/jobs/requisitions — Đề xuất tuyển dụng cho form (phải khai báo TRƯỚC "/:id")
+adminJobsRoutes.get("/requisitions", adminJobController.requisitions);
+
 // GET /api/admin/jobs/:id — chi tiết một job
 adminJobsRoutes.get("/:id", adminJobController.getDetail);
 

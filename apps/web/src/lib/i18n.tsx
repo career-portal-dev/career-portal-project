@@ -581,6 +581,17 @@ const dict = {
     vi: "Tin này đang dùng tiêu đề nhập tay:",
     en: "This posting uses a typed-in title:",
   },
+  "admin.jobs.field.requisition": { vi: "Đề xuất tuyển dụng", en: "Requisition" },
+  "admin.jobs.field.requisitionPlaceholder": { vi: "Chọn đề xuất tuyển dụng", en: "Choose a requisition" },
+  "admin.jobs.field.requisitionNone": { vi: "Không chọn", en: "None" },
+  "admin.jobs.field.requisitionMissing": {
+    vi: "Đề xuất đã gắn không còn tồn tại.",
+    en: "The linked requisition no longer exists.",
+  },
+  "admin.jobs.field.requisitionHint": {
+    vi: "Danh sách lấy từ Yêu cầu tuyển dụng. Chọn đề xuất có Vị trí sẽ tự điền Vị trí bên dưới.",
+    en: "Choices come from Requisitions. Picking one that has a position fills in the position below.",
+  },
   "admin.jobs.field.languages": { vi: "Ngôn ngữ", en: "Languages" },
   "admin.jobs.field.contactName": { vi: "Người phụ trách", en: "Recruiter name" },
   "admin.jobs.field.contactEmail": { vi: "Email liên hệ", en: "Contact email" },
