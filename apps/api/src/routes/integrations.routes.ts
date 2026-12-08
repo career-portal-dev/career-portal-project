@@ -25,6 +25,14 @@ integrationsRoutes.post(
   hrisIntegrationController.syncPositions,
 );
 
+// HRIS sends requisitions (up to 5000) to create or update by code.
+integrationsRoutes.post(
+  "/hris/requisitions/sync",
+  requireIntegrationToken("requisitions:write"),
+  express.json({ limit: "2mb" }),
+  hrisIntegrationController.syncRequisitions,
+);
+
 // Body parser errors as JSON instead of Express's HTML error page.
 integrationsRoutes.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
   const type = typeof error === "object" && error !== null && "type" in error ? error.type : undefined;

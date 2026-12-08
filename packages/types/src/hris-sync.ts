@@ -1,19 +1,30 @@
 import { z } from "zod";
 import { TAXONOMY_CODE_PATTERN } from "./taxonomy";
+import { REQUISITION_NAME_MAX_LENGTH, REQUISITION_STATUSES, type RequisitionStatus } from "./requisition";
 
 /** HRIS sends its whole Chức danh catalog in one call. */
 export const HRIS_POSITION_SYNC_MAX_ITEMS = 5000;
+/** Max requisitions in one sync call. */
+export const HRIS_REQUISITION_SYNC_MAX_ITEMS = 5000;
 
 /**
- * Request body of POST /api/integrations/hris/positions/sync. Rows are only checked for shape
- * here (an object each); their fields are checked one by one so a bad row fails alone.
+ * Body of an HRIS sync call: `{ items: [...] }`. Rows are only checked for shape here (an
+ * object each); their fields are checked one by one so a bad row fails alone.
  */
-export const HrisPositionSyncSchema = z.object({
-  items: z
-    .array(z.record(z.unknown()))
-    .min(1, "items must contain at least one position")
-    .max(HRIS_POSITION_SYNC_MAX_ITEMS, `items must contain at most ${HRIS_POSITION_SYNC_MAX_ITEMS} positions`),
-});
+function hrisBatchSchema(max: number, noun: string) {
+  return z.object({
+    items: z
+      .array(z.record(z.unknown()))
+      .min(1, `items must contain at least one ${noun}`)
+      .max(max, `items must contain at most ${max} ${noun}s`),
+  });
+}
+
+/** Request body of POST /api/integrations/hris/positions/sync. */
+export const HrisPositionSyncSchema = hrisBatchSchema(HRIS_POSITION_SYNC_MAX_ITEMS, "position");
+
+/** Request body of POST /api/integrations/hris/requisitions/sync. */
+export const HrisRequisitionSyncSchema = hrisBatchSchema(HRIS_REQUISITION_SYNC_MAX_ITEMS, "requisition");
 
 export type HrisPositionRowError = "INVALID_CODE" | "NAME_REQUIRED" | "INVALID_NAME_EN";
 
@@ -40,4 +51,76 @@ export type HrisPositionSyncResult = {
   status: "created" | "exists" | "failed";
   id?: string;
   reason?: HrisPositionRowError | "DUPLICATE_IN_REQUEST" | "CODE_USED_BY_OTHER_CATALOG";
+};
+
+export type HrisRequisitionRowError =
+  | "INVALID_CODE"
+  | "INVALID_NAME"
+  | "INVALID_POSITION_CODE"
+  | "INVALID_DEADLINE"
+  | "INVALID_STATUS";
+
+export type HrisRequisition = {
+  code: string;
+  /** requisitionname; null when empty. */
+  name: string | null;
+  /** Code of a Vị trí (Danh mục > Vị trí); null when empty. */
+  positionCode: string | null;
+  /** YYYY-MM-DD; null when empty. */
+  deadline: string | null;
+  status: RequisitionStatus;
+};
+
+/** Optional text: missing, null or blank → null; anything but a string → undefined (invalid). */
+function optionalText(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") return undefined;
+  return value.trim() || null;
+}
+
+/** "YYYY-MM-DD", also with a time part ("2026-12-31T00:00:00" as .NET sends it); the date part is kept. */
+function parseHrisDate(value: string): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(value);
+  if (!match) return null;
+  const date = match[1]!;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
+}
+
+/**
+ * One HRIS requisition row. `code` and `status` (a RequisitionStatus name, case-insensitive) are
+ * required; `name`, `positionCode` and `deadline` may be empty, which clears them on the website.
+ */
+export function parseHrisRequisition(
+  row: Record<string, unknown>,
+): { ok: true; value: HrisRequisition } | { ok: false; code: string; reason: HrisRequisitionRowError } {
+  const raw = row as { code?: unknown; name?: unknown; positionCode?: unknown; deadline?: unknown; status?: unknown };
+  const code = typeof raw.code === "string" ? raw.code.trim() : "";
+  if (!TAXONOMY_CODE_PATTERN.test(code)) return { ok: false, code, reason: "INVALID_CODE" };
+
+  const name = optionalText(raw.name);
+  if (name === undefined || (name && name.length > REQUISITION_NAME_MAX_LENGTH)) {
+    return { ok: false, code, reason: "INVALID_NAME" };
+  }
+  const positionCode = optionalText(raw.positionCode);
+  if (positionCode === undefined) return { ok: false, code, reason: "INVALID_POSITION_CODE" };
+
+  const deadlineText = optionalText(raw.deadline);
+  const deadline = deadlineText ? parseHrisDate(deadlineText) : null;
+  if (deadlineText === undefined || (deadlineText && !deadline)) return { ok: false, code, reason: "INVALID_DEADLINE" };
+
+  const statusText = typeof raw.status === "string" ? raw.status.trim().toLowerCase() : "";
+  const status = REQUISITION_STATUSES.find((item) => item.toLowerCase() === statusText);
+  if (!status) return { ok: false, code, reason: "INVALID_STATUS" };
+
+  return { ok: true, value: { code, name, positionCode, deadline, status } };
+}
+
+export type HrisRequisitionSyncResult = {
+  code: string;
+  status: "created" | "updated" | "unchanged" | "failed";
+  id?: string;
+  reason?: HrisRequisitionRowError | "DUPLICATE_IN_REQUEST";
+  /** Saved, but the Vị trí code is not in Danh mục > Vị trí, so the position was left empty. */
+  warning?: "POSITION_NOT_FOUND";
 };

@@ -132,10 +132,15 @@ Như vậy Node không bị tắt khi không có người truy cập.
    Cách an toàn: tạo file `app_offline.htm` trong `web\` và `api\` trước khi chép (IIS dừng Node), chép xong thì xóa file đó.
 2. Mở site. API tự chạy migration khi khởi động lại.
 
-## Tích hợp HRIS (đồng bộ Chức danh → Vị trí)
+## Tích hợp HRIS (Chức danh → Vị trí, Yêu cầu tuyển dụng)
 
-HRIS gọi API của website để đẩy toàn bộ danh mục Chức danh sang **Danh mục > Vị trí**, đối chiếu theo mã:
-mã đã có thì bỏ qua (không đổi tên), mã chưa có thì tạo Vị trí mới. API không sửa, không ẩn, không xóa Vị trí nào.
+HRIS gọi API của website để đẩy dữ liệu sang, đối chiếu theo mã:
+
+- **Chức danh → Danh mục > Vị trí**: mã đã có thì bỏ qua (không đổi tên), mã chưa có thì tạo Vị trí mới.
+  API không sửa, không ẩn, không xóa Vị trí nào.
+- **Yêu cầu tuyển dụng → Tin tuyển dụng > Yêu cầu tuyển dụng**: mã chưa có thì tạo phiếu mới, mã đã có thì
+  cập nhật theo HRIS (tên, Vị trí, hạn, trạng thái); chỉnh sửa trên trang admin sẽ bị ghi đè ở lần đồng bộ sau.
+  API không xóa phiếu nào.
 
 ### Bật tích hợp
 
@@ -159,14 +164,14 @@ Thay `https://career.example.com` bằng địa chỉ website; `/api` là tên �
 ```bash
 curl -X POST https://career.example.com/api/integrations/oauth/token \
   -u "hris:<client_secret>" \
-  -d "grant_type=client_credentials&scope=positions:write"
+  -d "grant_type=client_credentials&scope=positions:write requisitions:write"
 ```
 
 ```json
-{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write" }
+{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write requisitions:write" }
 ```
 
-Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
+Không gửi `scope` thì token có đủ hai scope. Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
 
 **2. Đồng bộ Chức danh** (gửi cả danh mục, tối đa 5000 dòng, body tối đa 2 MB):
 
@@ -198,12 +203,46 @@ Lỗi từng dòng (`reason`) không làm hỏng cả lô: `INVALID_CODE`, `NAME
 `DUPLICATE_IN_REQUEST` (mã lặp trong cùng lô; dòng đầu vẫn được xử lý), `CODE_USED_BY_OTHER_CATALOG`
 (mã đang dùng ở danh mục khác, ví dụ Trình độ học vấn). Gửi lại cùng danh mục bao nhiêu lần cũng cho kết quả như nhau.
 
+**3. Đồng bộ Yêu cầu tuyển dụng** (scope `requisitions:write`, tối đa 5000 dòng, body tối đa 2 MB):
+
+```bash
+curl -X POST https://career.example.com/api/integrations/hris/requisitions/sync \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"code":"YC2026-001","name":"Tuyển 2 chuyên viên tuyển dụng","positionCode":"CD001","deadline":"2026-12-31","status":"Approved"}]}'
+```
+
+- `code` (bắt buộc): cùng quy tắc với mã Chức danh.
+- `status` (bắt buộc): `Waiting`, `Approved`, `Submited`, `Rejected`, `Complete`, `NonComplete`, `Cancelled` (không phân biệt hoa thường).
+- `name` (tối đa 300 ký tự), `positionCode` (mã Chức danh), `deadline` (`YYYY-MM-DD`, chấp nhận kèm giờ như
+  `2026-12-31T00:00:00`, chỉ lấy phần ngày): để trống hoặc `null` thì xóa giá trị đó trên website.
+- `positionCode` chưa có trong Danh mục > Vị trí: phiếu vẫn được lưu với Vị trí trống, kèm `warning: "POSITION_NOT_FOUND"`.
+  Nên đồng bộ Chức danh trước rồi mới gửi phiếu.
+
+```json
+{
+  "success": true,
+  "data": {
+    "total": 4, "created": 1, "updated": 1, "unchanged": 1, "failed": 1,
+    "results": [
+      { "code": "YC2026-001", "status": "created", "id": "..." },
+      { "code": "YC2026-002", "status": "updated", "id": "...", "warning": "POSITION_NOT_FOUND" },
+      { "code": "YC2026-003", "status": "unchanged", "id": "..." },
+      { "code": "YC2026-004", "status": "failed", "reason": "INVALID_STATUS" }
+    ]
+  }
+}
+```
+
+Lỗi từng dòng (`reason`): `INVALID_CODE`, `INVALID_NAME`, `INVALID_POSITION_CODE`, `INVALID_DEADLINE`, `INVALID_STATUS`,
+`DUPLICATE_IN_REQUEST`. Phiếu đã bị xóa trên website mà HRIS gửi lại thì được tạo lại thành phiếu mới.
+
 | HTTP | `error` / `code` | Ý nghĩa |
 | --- | --- | --- |
 | 400 | `unsupported_grant_type`, `invalid_scope` | Sai `grant_type` / `scope` khi lấy token |
 | 401 | `invalid_client` | Sai client id / secret |
 | 401 | `invalid_request`, `invalid_token` | Thiếu, sai hoặc hết hạn access token |
-| 403 | `insufficient_scope` | Token không có scope `positions:write` |
+| 403 | `insufficient_scope` | Token không có scope cần cho API (`positions:write` / `requisitions:write`) |
 | 429 | `slow_down` | Sai client 10 lần trong 1 phút từ cùng IP; chờ `Retry-After` giây |
 | 503 | `temporarily_unavailable` | Server chưa cấu hình `HRIS_CLIENT_ID` / `HRIS_CLIENT_SECRET` |
 | 400 | `VALIDATION_ERROR` | Body sai định dạng: không có `items`, rỗng, hoặc quá 5000 dòng |

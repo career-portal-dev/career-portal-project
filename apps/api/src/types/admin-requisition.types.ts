@@ -1,14 +1,6 @@
-export const REQUISITION_STATUSES = [
-  "Waiting",
-  "Approved",
-  "Submited",
-  "Rejected",
-  "Complete",
-  "NonComplete",
-  "Cancelled",
-] as const;
+import type { RequisitionStatus } from "@career-portal/types";
 
-export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
+export { REQUISITION_STATUSES, type RequisitionStatus } from "@career-portal/types";
 
 export interface AdminRequisitionListQuery {
   page?: number;

@@ -1,18 +1,9 @@
+import type { RequisitionStatus } from "@career-portal/types";
 import { apiRequest } from "@/lib/api/request";
 
+export { REQUISITION_STATUSES, type RequisitionStatus } from "@career-portal/types";
+
 const BASE = "/api/admin/requisitions";
-
-export const REQUISITION_STATUSES = [
-  "Waiting",
-  "Approved",
-  "Submited",
-  "Rejected",
-  "Complete",
-  "NonComplete",
-  "Cancelled",
-] as const;
-
-export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
 
 export type AdminRequisition = {
   id: string;

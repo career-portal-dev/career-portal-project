@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { REQUISITION_NAME_MAX_LENGTH } from "@career-portal/types";
 import { adminRequisitionService } from "../services/admin-requisition.service";
 import {
   REQUISITION_STATUSES,
@@ -7,7 +8,7 @@ import {
   type RequisitionStatus,
 } from "../types/admin-requisition.types";
 
-const MAX_NAME_LENGTH = 300;
+const MAX_NAME_LENGTH = REQUISITION_NAME_MAX_LENGTH;
 
 function isStatus(value: unknown): value is RequisitionStatus {
   return typeof value === "string" && (REQUISITION_STATUSES as readonly string[]).includes(value);
