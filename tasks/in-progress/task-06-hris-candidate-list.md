@@ -19,6 +19,7 @@ Authorization: Bearer <access_token>      # token có scope candidates:read
   `status`, `externalStatus`, `appliedAt`, `hiredAt`, `cvFile`, `coverLetter`, và `job` gồm `code`, `title`,
   `positionCode`, `departmentCode`, `workTypeCode`, `salaryCode`, `locationCodes`, `requisitionCode`.
 - Bỏ qua ứng viên đã xóa mềm. Mục danh mục đã xóa mềm vẫn trả mã của nó.
+- `cvFile`: tên file CV (bỏ đường dẫn `/uploads/`). `cvUrl`: link tải CV qua `/uploads/<tên file>` sẵn có của website (địa chỉ website = Host mà HRIS gọi), `null` khi không có CV.
 
 ## Đã làm
 - `packages/types/src/hris-sync.ts`: `HrisCandidateQuerySchema`.
@@ -32,6 +33,8 @@ Authorization: Bearer <access_token>      # token có scope candidates:read
 - [x] Lọc đúng theo ngày Việt Nam (ứng viên nộp 2026-08-12 07:00 giờ VN có trong 12/08, không có trong 11/08).
 - [x] Phân trang 2 dòng/trang trả đủ 11 ứng viên, không trùng, không sót.
 - [x] Trường danh mục trả mã (`experienceCode`, `departmentCode`, `locationCodes`, `positionCode`, `requisitionCode`...).
+- [x] `cvUrl` tải được file CV đã nộp (local).
+- [ ] Gọi thử `cvUrl` trên server IIS thật (saerec.hris.vn).
 
 ## Definition of Done
 - [x] Endpoint hoạt động theo đặc tả.

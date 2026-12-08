@@ -265,7 +265,9 @@ curl "https://career.example.com/api/integrations/hris/candidates?fromDate=2026-
         "experienceYears": 2.5, "experienceCode": "1-3-years", "educationCode": "university",
         "status": "NEW", "externalStatus": null,
         "appliedAt": "2026-12-05T03:15:00.000Z", "hiredAt": null,
-        "cvFile": "/uploads/cv-1796633373633-ab12.pdf", "coverLetter": null,
+        "cvFile": "cv-1796633373633-ab12.pdf",
+        "cvUrl": "https://career.example.com/uploads/cv-1796633373633-ab12.pdf",
+        "coverLetter": null,
         "job": {
           "code": "JOB-001", "title": { "vi": "Chuyên viên Tuyển dụng", "en": "Recruitment Specialist" },
           "positionCode": "CD001", "departmentCode": "hr", "workTypeCode": "full-time",
@@ -286,7 +288,8 @@ curl "https://career.example.com/api/integrations/hris/candidates?fromDate=2026-
 | `status` | Trạng thái xử lý: `NEW`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` |
 | `externalStatus` | Kết quả: `SUCCESS` (Thành công), `FAILED` (Thất bại) hoặc `null` |
 | `appliedAt`, `hiredAt` | Ngày nộp, ngày nhận việc, ISO 8601 theo UTC |
-| `cvFile` | Đường dẫn CV như website lưu (ví dụ `/uploads/cv-....pdf`); tải về tại địa chỉ website + đường dẫn |
+| `cvFile` | Tên file CV (ví dụ `cv-1796633373633-ab12.pdf`); `null` nếu ứng viên không có CV |
+| `cvUrl` | Link tải file CV (GET, không cần token); `null` nếu ứng viên không có CV |
 | `job` | Tin ứng tuyển: `code`, `title`, mã Vị trí, Ngành nghề, Hình thức, Mức lương, Nơi làm việc và mã Đề xuất tuyển dụng; `null` nếu không gắn tin |
 
 | HTTP | `error` / `code` | Ý nghĩa |

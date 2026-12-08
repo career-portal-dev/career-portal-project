@@ -63,7 +63,8 @@ export const hrisIntegrationController = {
       });
     }
     try {
-      const result = await hrisCandidateExportService.listByAppliedDate(validation.data);
+      const siteOrigin = `${req.protocol}://${req.get("host")}`;
+      const result = await hrisCandidateExportService.listByAppliedDate(validation.data, siteOrigin);
       console.info(
         `[integrations] candidate list by ${req.integrationClient?.clientId ?? "unknown"} from ${req.ip}: ` +
           `${result.fromDate}..${result.toDate} page ${result.page}, ${result.items.length} of ${result.total}`,

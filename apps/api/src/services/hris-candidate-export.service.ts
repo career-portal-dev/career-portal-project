@@ -34,8 +34,10 @@ export type HrisCandidate = {
   /** Ngày nộp, ISO 8601 (UTC). */
   appliedAt: string;
   hiredAt: string | null;
-  /** Path of the CV on the website, e.g. "/uploads/cv-....pdf"; null when none. */
+  /** File name of the CV, e.g. "cv-....pdf"; null when none. */
   cvFile: string | null;
+  /** Link to download the CV from the website (its /uploads files); null when none. */
+  cvUrl: string | null;
   coverLetter: string | null;
   job: HrisCandidateJob | null;
 };
@@ -94,12 +96,23 @@ function splitIds(value: string | null): string[] {
     .filter(Boolean);
 }
 
+/** File name of a stored CV: cvFile is "/uploads/cv-....pdf", or just the name. */
+function cvFileName(cvFile: string | null): string | null {
+  return cvFile?.trim().split("/").pop() || null;
+}
+
+/** CVs are served at /uploads/<file name>. */
+function cvUrl(siteOrigin: string, fileName: string | null): string | null {
+  return fileName ? `${siteOrigin}/uploads/${encodeURIComponent(fileName)}` : null;
+}
+
 /**
  * Candidates for HRIS, by Ngày nộp (appliedAt). Catalogue foreign keys are returned as the
  * catalogue item's code, never as the website's internal ids. Deleted candidates are left out.
  */
 export class HrisCandidateExportService {
-  async listByAppliedDate(query: HrisCandidateQuery): Promise<HrisCandidatePage> {
+  /** `siteOrigin`: the website the caller reached, e.g. "https://career.example.com". */
+  async listByAppliedDate(query: HrisCandidateQuery, siteOrigin: string): Promise<HrisCandidatePage> {
     const start = new Date(`${query.fromDate}T00:00:00.000${VIETNAM_OFFSET}`);
     const end = new Date(`${query.toDate}T00:00:00.000${VIETNAM_OFFSET}`);
     end.setUTCDate(end.getUTCDate() + 1);
@@ -151,7 +164,8 @@ export class HrisCandidateExportService {
         externalStatus: row.externalStatus,
         appliedAt: row.appliedAt.toISOString(),
         hiredAt: row.hiredAt?.toISOString() ?? null,
-        cvFile: row.cvFile?.trim() || null,
+        cvFile: cvFileName(row.cvFile),
+        cvUrl: cvUrl(siteOrigin, cvFileName(row.cvFile)),
         coverLetter: row.coverLetter,
         job: row.job
           ? {
