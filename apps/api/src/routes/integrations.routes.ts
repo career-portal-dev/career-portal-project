@@ -33,6 +33,13 @@ integrationsRoutes.post(
   hrisIntegrationController.syncRequisitions,
 );
 
+// HRIS reads candidates by Ngày nộp, page by page.
+integrationsRoutes.get(
+  "/hris/candidates",
+  requireIntegrationToken("candidates:read"),
+  hrisIntegrationController.listCandidates,
+);
+
 // Body parser errors as JSON instead of Express's HTML error page.
 integrationsRoutes.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
   const type = typeof error === "object" && error !== null && "type" in error ? error.type : undefined;

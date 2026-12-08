@@ -116,6 +116,52 @@ export function parseHrisRequisition(
   return { ok: true, value: { code, name, positionCode, deadline, status } };
 }
 
+/** Max candidates in one page of GET /api/integrations/hris/candidates. */
+export const HRIS_CANDIDATE_PAGE_SIZE_MAX = 1000;
+const HRIS_CANDIDATE_PAGE_SIZE_DEFAULT = 100;
+
+/** A calendar date "YYYY-MM-DD" that exists. */
+const calendarDate = (field: string) =>
+  z
+    .string({ required_error: `${field} is required` })
+    .trim()
+    .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && parseHrisDate(value) === value, {
+      message: `${field} must be a date in YYYY-MM-DD format`,
+    });
+
+const positiveInt = (field: string, fallback: number, max?: number) =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value === "") return fallback;
+      const number = /^\d+$/.test(value) ? Number(value) : NaN;
+      if (!Number.isSafeInteger(number) || number < 1 || (max !== undefined && number > max)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: max ? `${field} must be an integer from 1 to ${max}` : `${field} must be a positive integer`,
+        });
+        return z.NEVER;
+      }
+      return number;
+    });
+
+/**
+ * Query of GET /api/integrations/hris/candidates: candidates whose Ngày nộp (appliedAt) falls
+ * between fromDate and toDate, both included, in Vietnam time (UTC+7).
+ */
+export const HrisCandidateQuerySchema = z
+  .object({
+    fromDate: calendarDate("fromDate"),
+    toDate: calendarDate("toDate"),
+    page: positiveInt("page", 1),
+    pageSize: positiveInt("pageSize", HRIS_CANDIDATE_PAGE_SIZE_DEFAULT, HRIS_CANDIDATE_PAGE_SIZE_MAX),
+  })
+  .refine((query) => query.fromDate <= query.toDate, { message: "toDate must not be before fromDate" });
+
+export type HrisCandidateQuery = z.infer<typeof HrisCandidateQuerySchema>;
+
 export type HrisRequisitionSyncResult = {
   code: string;
   status: "created" | "updated" | "unchanged" | "failed";

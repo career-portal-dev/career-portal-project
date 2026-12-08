@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
-import { HrisPositionSyncSchema, HrisRequisitionSyncSchema } from "@career-portal/types";
+import { HrisCandidateQuerySchema, HrisPositionSyncSchema, HrisRequisitionSyncSchema } from "@career-portal/types";
+import { hrisCandidateExportService } from "../services/hris-candidate-export.service";
 import { hrisPositionSyncService } from "../services/hris-position-sync.service";
 import { hrisRequisitionSyncService } from "../services/hris-requisition-sync.service";
 
@@ -48,6 +49,29 @@ export const hrisIntegrationController = {
     } catch (error) {
       console.error("POST /api/integrations/hris/requisitions/sync error:", error);
       return res.status(500).json({ success: false, code: "INTERNAL_ERROR", error: "Failed to sync requisitions" });
+    }
+  },
+
+  /** GET /api/integrations/hris/candidates — candidates by Ngày nộp (fromDate..toDate), paged. */
+  async listCandidates(req: Request, res: Response) {
+    const validation = HrisCandidateQuerySchema.safeParse(req.query);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        code: "VALIDATION_ERROR",
+        error: validation.error.issues[0]?.message ?? "Invalid query",
+      });
+    }
+    try {
+      const result = await hrisCandidateExportService.listByAppliedDate(validation.data);
+      console.info(
+        `[integrations] candidate list by ${req.integrationClient?.clientId ?? "unknown"} from ${req.ip}: ` +
+          `${result.fromDate}..${result.toDate} page ${result.page}, ${result.items.length} of ${result.total}`,
+      );
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      console.error("GET /api/integrations/hris/candidates error:", error);
+      return res.status(500).json({ success: false, code: "INTERNAL_ERROR", error: "Failed to list candidates" });
     }
   },
 };

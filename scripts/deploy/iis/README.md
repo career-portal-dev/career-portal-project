@@ -132,15 +132,16 @@ Như vậy Node không bị tắt khi không có người truy cập.
    Cách an toàn: tạo file `app_offline.htm` trong `web\` và `api\` trước khi chép (IIS dừng Node), chép xong thì xóa file đó.
 2. Mở site. API tự chạy migration khi khởi động lại.
 
-## Tích hợp HRIS (Chức danh → Vị trí, Yêu cầu tuyển dụng)
+## Tích hợp HRIS (Chức danh → Vị trí, Yêu cầu tuyển dụng, Ứng viên)
 
-HRIS gọi API của website để đẩy dữ liệu sang, đối chiếu theo mã:
+HRIS gọi API của website để đẩy dữ liệu sang (đối chiếu theo mã) và lấy danh sách ứng viên về:
 
 - **Chức danh → Danh mục > Vị trí**: mã đã có thì bỏ qua (không đổi tên), mã chưa có thì tạo Vị trí mới.
   API không sửa, không ẩn, không xóa Vị trí nào.
 - **Yêu cầu tuyển dụng → Tin tuyển dụng > Yêu cầu tuyển dụng**: mã chưa có thì tạo phiếu mới, mã đã có thì
   cập nhật theo HRIS (tên, Vị trí, hạn, trạng thái); chỉnh sửa trên trang admin sẽ bị ghi đè ở lần đồng bộ sau.
   API không xóa phiếu nào.
+- **Ứng viên → HRIS**: HRIS lấy danh sách ứng viên theo khoảng Ngày nộp, từng trang. API chỉ đọc.
 
 ### Bật tích hợp
 
@@ -164,14 +165,14 @@ Thay `https://career.example.com` bằng địa chỉ website; `/api` là tên �
 ```bash
 curl -X POST https://career.example.com/api/integrations/oauth/token \
   -u "hris:<client_secret>" \
-  -d "grant_type=client_credentials&scope=positions:write requisitions:write"
+  -d "grant_type=client_credentials&scope=positions:write requisitions:write candidates:read"
 ```
 
 ```json
-{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write requisitions:write" }
+{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write requisitions:write candidates:read" }
 ```
 
-Không gửi `scope` thì token có đủ hai scope. Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
+Không gửi `scope` thì token có đủ ba scope. Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
 
 **2. Đồng bộ Chức danh** (gửi cả danh mục, tối đa 5000 dòng, body tối đa 2 MB):
 
@@ -237,15 +238,66 @@ curl -X POST https://career.example.com/api/integrations/hris/requisitions/sync 
 Lỗi từng dòng (`reason`): `INVALID_CODE`, `INVALID_NAME`, `INVALID_POSITION_CODE`, `INVALID_DEADLINE`, `INVALID_STATUS`,
 `DUPLICATE_IN_REQUEST`. Phiếu đã bị xóa trên website mà HRIS gửi lại thì được tạo lại thành phiếu mới.
 
+**4. Lấy danh sách Ứng viên theo Ngày nộp** (scope `candidates:read`):
+
+```bash
+curl "https://career.example.com/api/integrations/hris/candidates?fromDate=2026-12-01&toDate=2026-12-31&page=1&pageSize=100" \
+  -H "Authorization: Bearer <access_token>"
+```
+
+- `fromDate`, `toDate` (bắt buộc): `YYYY-MM-DD`, lấy cả hai ngày, tính theo giờ Việt Nam (UTC+7). `toDate` không được trước `fromDate`.
+- `page` (mặc định 1), `pageSize` (mặc định 100, tối đa 1000). Gọi tiếp `page` + 1 tới khi `page` = `totalPages`.
+  Thứ tự cố định theo Ngày nộp rồi mã ứng viên, nên các trang không trùng, không sót.
+- Các trường liên kết Danh mục trả về **mã trong danh mục** (`...Code`), không trả id nội bộ của website.
+- Ứng viên đã bị xóa trên website không được trả về.
+
+```json
+{
+  "success": true,
+  "data": {
+    "fromDate": "2026-12-01", "toDate": "2026-12-31",
+    "page": 1, "pageSize": 100, "total": 1, "totalPages": 1,
+    "items": [
+      {
+        "code": "CAND-1796633373633",
+        "name": "Nguyễn Văn A", "email": "a@example.com", "phone": "0901234567",
+        "address": null, "gender": "Male", "currentCompany": null,
+        "experienceYears": 2.5, "experienceCode": "1-3-years", "educationCode": "university",
+        "status": "NEW", "externalStatus": null,
+        "appliedAt": "2026-12-05T03:15:00.000Z", "hiredAt": null,
+        "cvFile": "/uploads/cv-1796633373633-ab12.pdf", "coverLetter": null,
+        "job": {
+          "code": "JOB-001", "title": { "vi": "Chuyên viên Tuyển dụng", "en": "Recruitment Specialist" },
+          "positionCode": "CD001", "departmentCode": "hr", "workTypeCode": "full-time",
+          "salaryCode": "15-25m-vnd", "locationCodes": ["ho-chi-minh-city"], "requisitionCode": "YC2026-001"
+        }
+      }
+    ]
+  }
+}
+```
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `code` | Mã ứng viên |
+| `gender` | `Male`, `Female` hoặc `null` |
+| `experienceYears` | Số năm kinh nghiệm (số thập phân, ví dụ `0.5`) |
+| `experienceCode`, `educationCode` | Mã trong Danh mục > Kinh nghiệm, Trình độ học vấn |
+| `status` | Trạng thái xử lý: `NEW`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` |
+| `externalStatus` | Kết quả: `SUCCESS` (Thành công), `FAILED` (Thất bại) hoặc `null` |
+| `appliedAt`, `hiredAt` | Ngày nộp, ngày nhận việc, ISO 8601 theo UTC |
+| `cvFile` | Đường dẫn CV như website lưu (ví dụ `/uploads/cv-....pdf`); tải về tại địa chỉ website + đường dẫn |
+| `job` | Tin ứng tuyển: `code`, `title`, mã Vị trí, Ngành nghề, Hình thức, Mức lương, Nơi làm việc và mã Đề xuất tuyển dụng; `null` nếu không gắn tin |
+
 | HTTP | `error` / `code` | Ý nghĩa |
 | --- | --- | --- |
 | 400 | `unsupported_grant_type`, `invalid_scope` | Sai `grant_type` / `scope` khi lấy token |
 | 401 | `invalid_client` | Sai client id / secret |
 | 401 | `invalid_request`, `invalid_token` | Thiếu, sai hoặc hết hạn access token |
-| 403 | `insufficient_scope` | Token không có scope cần cho API (`positions:write` / `requisitions:write`) |
+| 403 | `insufficient_scope` | Token không có scope cần cho API (`positions:write` / `requisitions:write` / `candidates:read`) |
 | 429 | `slow_down` | Sai client 10 lần trong 1 phút từ cùng IP; chờ `Retry-After` giây |
 | 503 | `temporarily_unavailable` | Server chưa cấu hình `HRIS_CLIENT_ID` / `HRIS_CLIENT_SECRET` |
-| 400 | `VALIDATION_ERROR` | Body sai định dạng: không có `items`, rỗng, hoặc quá 5000 dòng |
+| 400 | `VALIDATION_ERROR` | Body sai định dạng: không có `items`, rỗng, hoặc quá 5000 dòng; hoặc tham số lấy ứng viên sai (ngày, `page`, `pageSize`) |
 | 413 | `PAYLOAD_TOO_LARGE` | Body lớn hơn 2 MB |
 
 ## Kiểm tra sự cố
