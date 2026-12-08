@@ -20,9 +20,19 @@ import { PublicLanguageSwitch } from "@/components/PublicLanguageSwitch";
 import { BrandMark } from "@/components/site/BrandMark";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-store";
-import { useI18n, type TranslationKey } from "@/lib/i18n";
+import { useI18n, type Localized, type TranslationKey } from "@/lib/i18n";
 import { canAccess, sectionForPath, type AdminSection } from "@/lib/permissions";
 import { useSiteConfig } from "@/lib/site-config";
+
+/** Sidebar groups, in display order; "main" has no heading. */
+const navGroups = [
+  { id: "main", label: null },
+  { id: "recruiting", label: { vi: "Tuyển dụng", en: "Recruiting" } },
+  { id: "content", label: { vi: "Nội dung", en: "Content" } },
+  { id: "system", label: { vi: "Hệ thống", en: "System" } },
+] as const satisfies ReadonlyArray<{ id: string; label: Localized | null }>;
+
+type NavGroupId = (typeof navGroups)[number]["id"];
 
 const navItems = [
   {
@@ -31,14 +41,23 @@ const navItems = [
     icon: LayoutDashboard,
     exact: true,
     section: "overview",
+    group: "main",
   },
-  { to: "/admin/jobs", key: "admin.nav.jobs", icon: Briefcase, exact: false, section: "jobs" },
+  {
+    to: "/admin/jobs",
+    key: "admin.nav.jobs",
+    icon: Briefcase,
+    exact: false,
+    section: "jobs",
+    group: "recruiting",
+  },
   {
     to: "/admin/requisitions",
     key: "admin.nav.requisitions",
     icon: ClipboardList,
     exact: false,
     section: "jobs",
+    group: "recruiting",
   },
   {
     to: "/admin/candidates",
@@ -46,15 +65,39 @@ const navItems = [
     icon: Users,
     exact: false,
     section: "candidates",
+    group: "recruiting",
   },
-  { to: "/admin/news", key: "admin.nav.news", icon: Newspaper, exact: false, section: "news" },
-  { to: "/admin/forms", key: "admin.nav.forms", icon: FormInput, exact: false, section: "forms" },
+  {
+    to: "/admin/forms",
+    key: "admin.nav.forms",
+    icon: FormInput,
+    exact: false,
+    section: "forms",
+    group: "recruiting",
+  },
+  {
+    to: "/admin/news",
+    key: "admin.nav.news",
+    icon: Newspaper,
+    exact: false,
+    section: "news",
+    group: "content",
+  },
+  {
+    to: "/admin/contacts",
+    key: "admin.nav.contacts",
+    icon: Mailbox,
+    exact: false,
+    section: "contacts",
+    group: "content",
+  },
   {
     to: "/admin/taxonomies",
     key: "admin.nav.taxonomies",
     icon: ListTree,
     exact: false,
     section: "taxonomies",
+    group: "system",
   },
   {
     to: "/admin/settings",
@@ -62,14 +105,15 @@ const navItems = [
     icon: Palette,
     exact: false,
     section: "settings",
+    group: "system",
   },
-  { to: "/admin/users", key: "admin.nav.users", icon: ShieldCheck, exact: false, section: "users" },
   {
-    to: "/admin/contacts",
-    key: "admin.nav.contacts",
-    icon: Mailbox,
+    to: "/admin/users",
+    key: "admin.nav.users",
+    icon: ShieldCheck,
     exact: false,
-    section: "contacts",
+    section: "users",
+    group: "system",
   },
 ] as const satisfies ReadonlyArray<{
   to: string;
@@ -77,7 +121,17 @@ const navItems = [
   icon: typeof Users;
   exact: boolean;
   section: AdminSection;
+  group: NavGroupId;
 }>;
+
+/** Up to two initials of a person's name, for the sidebar avatar. */
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0]![0] ?? "";
+  const last = parts.length > 1 ? (parts[parts.length - 1]![0] ?? "") : "";
+  return (first + last).toUpperCase();
+}
 
 export function AdminLayout({
   title,
@@ -170,52 +224,89 @@ export function AdminLayout({
           </span>
         </Link>
 
-        <div className="flex min-h-0 flex-1 flex-col border-r border-sidebar-border px-3 pb-5">
-          <nav className="mt-5 space-y-1">
-            {allowed.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                activeOptions={{ exact: item.exact }}
-                activeProps={{
-                  className: "bg-sidebar-accent text-sidebar-accent-foreground before:scale-y-100",
-                }}
-                inactiveProps={{ className: "text-sidebar-foreground/65 before:scale-y-0" }}
-                className="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all before:absolute before:left-0 before:top-1/2 before:h-5 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <item.icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{t(item.key)}</span>
-              </Link>
-            ))}
+        <div className="flex min-h-0 flex-1 flex-col border-r border-sidebar-border">
+          {/* Grouped menu; it scrolls on its own so the user card below stays in view. */}
+          <nav
+            aria-label={tr({ vi: "Menu quản trị", en: "Admin menu" })}
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5 [scrollbar-width:thin] [scrollbar-color:var(--sidebar-border)_transparent]"
+          >
+            {navGroups.map((group) => {
+              const items = allowed.filter((item) => item.group === group.id);
+              if (items.length === 0) return null;
+              return (
+                <div key={group.id}>
+                  {group.label && (
+                    <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/60">
+                      {tr(group.label)}
+                    </p>
+                  )}
+                  <ul className="space-y-0.5">
+                    {items.map((item) => (
+                      <li key={item.to}>
+                        <Link
+                          to={item.to}
+                          activeOptions={{ exact: item.exact }}
+                          activeProps={{
+                            className:
+                              "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm before:scale-y-100",
+                          }}
+                          inactiveProps={{
+                            className: "font-medium text-sidebar-foreground/90 before:scale-y-0",
+                          }}
+                          className="relative flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-r-full before:bg-sidebar-primary before:transition-transform hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                        >
+                          <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+                          <span className="truncate">{t(item.key)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </nav>
 
-          <div className="mt-auto space-y-1 border-t border-sidebar-border pt-3">
-            <div className="px-3 py-1">
-              <p className="truncate text-sm font-medium">{currentUser.name}</p>
-              <p className="truncate text-xs text-sidebar-foreground/60">
-                {currentUser.role === "admin"
-                  ? tr({ vi: "Quản trị viên", en: "Administrator" })
-                  : tr({ vi: "Cộng tác viên (Mod)", en: "Moderator" })}
-              </p>
+          {/* User card: avatar, name, role, then back-to-site and sign-out. */}
+          <div className="shrink-0 border-t border-sidebar-border p-3">
+            <div className="flex items-center gap-3 rounded-lg bg-sidebar-accent/50 p-2.5">
+              <span
+                aria-hidden
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground"
+              >
+                {initialsOf(currentUser.name)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold" title={currentUser.name}>
+                  {currentUser.name}
+                </p>
+                <p className="truncate text-xs text-sidebar-foreground/75">
+                  {currentUser.role === "admin"
+                    ? tr({ vi: "Quản trị viên", en: "Administrator" })
+                    : tr({ vi: "Cộng tác viên (Mod)", en: "Moderator" })}
+                </p>
+              </div>
             </div>
-            <Link
-              to="/"
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" />
-              <span className="truncate">{t("admin.backToSite")}</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                void navigate({ to: "/admin/login", search: { returnTo: pathname } });
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              <span className="truncate">{tr({ vi: "Đăng xuất", en: "Sign out" })}</span>
-            </button>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <Link
+                to="/"
+                className="flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                title={t("admin.backToSite")}
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{tr({ vi: "Trang chủ", en: "Website" })}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  void navigate({ to: "/admin/login", search: { returnTo: pathname } });
+                }}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-sidebar-foreground/90 transition-colors hover:bg-destructive/90 hover:text-destructive-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{tr({ vi: "Đăng xuất", en: "Sign out" })}</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
