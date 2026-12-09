@@ -51,6 +51,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getJob, type Job } from "@/data/jobs";
 import { fetchJobs } from "@/lib/api/jobs";
+import { parseExperienceYears } from "@career-portal/types";
 import { useI18n } from "@/lib/i18n";
 import { adminCandidateApi } from "@/services/admin-candidate.api";
 import { ApiError } from "@/lib/api/request";
@@ -58,7 +59,6 @@ import { createRouteMeta } from "@/lib/route-meta";
 
 const PAGE_SIZE = 10;
 
-import type { TaxonomyItem } from "@/lib/taxonomy-store";
 import { cn } from "@/lib/utils";
 import { requireAdminSession } from "@/lib/admin-route-guard";
 
@@ -213,14 +213,45 @@ function OpenApplicationsPanel({
   );
 }
 
+/**
+ * A typed years-of-experience bound: undefined when empty, null when invalid, otherwise the
+ * number (0 to 60, "," accepted as the decimal separator).
+ */
+function parseYearsInput(text: string): number | null | undefined {
+  if (!text.trim()) return undefined;
+  return parseExperienceYears(text);
+}
+
 function AdminCandidatesPage() {
   const { t, tr } = useI18n();
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [filterJobs, setFilterJobs] = useState<import("@/data/jobs").Job[]>([]);
-  const [filterExperiences, setFilterExperiences] = useState<TaxonomyItem[]>([]);
   const [keyword, setKeyword] = useState("");
   const [jobFilter, setJobFilter] = useState(ALL);
-  const [experienceFilter, setExperienceFilter] = useState(ALL);
+  // Years of experience range: typed text, applied (parsed) after a short pause.
+  const [experienceFromText, setExperienceFromText] = useState("");
+  const [experienceToText, setExperienceToText] = useState("");
+  const [experienceRange, setExperienceRange] = useState<{
+    min: number | undefined;
+    max: number | undefined;
+  }>({ min: undefined, max: undefined });
+  const experienceFrom = parseYearsInput(experienceFromText);
+  const experienceTo = parseYearsInput(experienceToText);
+  const experienceInvalid =
+    experienceFrom === null ||
+    experienceTo === null ||
+    (experienceFrom !== undefined && experienceTo !== undefined && experienceFrom > experienceTo);
+  useEffect(() => {
+    if (experienceInvalid) return;
+    const timer = window.setTimeout(() => {
+      setExperienceRange((current) =>
+        current.min === experienceFrom && current.max === experienceTo
+          ? current
+          : { min: experienceFrom, max: experienceTo },
+      );
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [experienceFrom, experienceTo, experienceInvalid]);
   const [stageFilter, setStageFilter] = useState(ALL);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -319,22 +350,6 @@ function AdminCandidatesPage() {
     };
   }, [t]);
 
-  useEffect(() => {
-    let cancelled = false;
-    adminCandidateApi.getExperienceTaxonomies()
-      .then((items) => {
-        if (!cancelled) setFilterExperiences(items.map((item) => ({
-          id: item.id,
-          label: { vi: item.label.vi, en: item.label.en },
-        })));
-      })
-      .catch(() => {
-        if (!cancelled) setFilterExperiences([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -344,7 +359,8 @@ function AdminCandidatesPage() {
       pageSize: PAGE_SIZE,
       search: keyword.trim() || undefined,
       jobId: jobFilter === ALL ? undefined : jobFilter,
-      experienceId: experienceFilter === ALL ? undefined : experienceFilter,
+      experienceMin: experienceRange.min,
+      experienceMax: experienceRange.max,
       status: stageFilter === ALL ? undefined : (stageFilter as Stage),
     })
       .then((result) => {
@@ -362,11 +378,11 @@ function AdminCandidatesPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, keyword, jobFilter, experienceFilter, stageFilter, reloadToken, t]);
+  }, [page, keyword, jobFilter, experienceRange, stageFilter, reloadToken, t]);
 
   useEffect(() => {
     setPage(1);
-  }, [keyword, jobFilter, experienceFilter, stageFilter]);
+  }, [keyword, jobFilter, experienceRange, stageFilter]);
 
   const [openApplications, setOpenApplications] = useState<Candidate[]>([]);
   const [isOpenLoading, setIsOpenLoading] = useState(false);
@@ -568,7 +584,7 @@ function AdminCandidatesPage() {
           />
         </TabsContent>
         <TabsContent value="applicants" className="flex min-h-0 flex-1 flex-col space-y-3.5 overflow-hidden">
-      <div className="grid shrink-0 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid shrink-0 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(15rem,1.1fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 items-center gap-2 rounded-md border border-input bg-card px-3">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Input
@@ -597,30 +613,51 @@ function AdminCandidatesPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={experienceFilter} onValueChange={setExperienceFilter}>
-          <SelectTrigger className="bg-card" aria-label={t("admin.candidates.filter.experience")}>
-            <SelectValue>
-              {experienceFilter === ALL
-                ? `${t("jobs.filter.all")} — ${t("admin.candidates.filter.experience")}`
-                : tr(
-                    filterExperiences.find((item) => item.id === experienceFilter)?.label ?? {
-                      vi: "",
-                      en: "",
-                    },
-                  )}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>
-              {t("jobs.filter.all")} — {t("admin.candidates.filter.experience")}
-            </SelectItem>
-            {filterExperiences.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {tr(item.label)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {/* Years of experience range on candidates.experienceYears (Từ – Đến, inclusive). */}
+        <div
+          role="group"
+          aria-label={t("admin.candidates.filter.experience")}
+          title={
+            experienceInvalid
+              ? t("admin.candidates.filter.experienceInvalid")
+              : t("admin.candidates.filter.experience")
+          }
+          className={`flex h-9 min-w-0 items-center gap-1 rounded-md border bg-card px-3 text-sm shadow-xs ${
+            experienceInvalid ? "border-destructive" : "border-input"
+          }`}
+        >
+          {/* Full label on wide screens; an icon (with tooltip) where space is tight. */}
+          <Briefcase
+            className="h-4 w-4 shrink-0 text-muted-foreground 2xl:hidden"
+            aria-hidden
+          />
+          <span className="hidden min-w-0 flex-1 truncate text-muted-foreground 2xl:block">
+            {t("admin.candidates.filter.experience")}
+          </span>
+          <span className="flex-1 2xl:hidden" />
+          <Input
+            inputMode="decimal"
+            value={experienceFromText}
+            onChange={(e) => setExperienceFromText(e.target.value.replace(/[^\d.,]/g, ""))}
+            placeholder={t("admin.candidates.filter.experienceFrom")}
+            aria-label={`${t("admin.candidates.filter.experience")} — ${t("admin.candidates.filter.experienceFrom")}`}
+            aria-invalid={experienceFrom === null || undefined}
+            className="h-7 w-14 shrink-0 rounded-sm border-0 bg-muted/60 px-1 text-center shadow-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <span className="shrink-0 text-muted-foreground">–</span>
+          <Input
+            inputMode="decimal"
+            value={experienceToText}
+            onChange={(e) => setExperienceToText(e.target.value.replace(/[^\d.,]/g, ""))}
+            placeholder={t("admin.candidates.filter.experienceTo")}
+            aria-label={`${t("admin.candidates.filter.experience")} — ${t("admin.candidates.filter.experienceTo")}`}
+            aria-invalid={experienceTo === null || undefined}
+            className="h-7 w-14 shrink-0 rounded-sm border-0 bg-muted/60 px-1 text-center shadow-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {t("admin.candidates.filter.years")}
+          </span>
+        </div>
         <Select value={stageFilter} onValueChange={setStageFilter}>
           <SelectTrigger className="bg-card" aria-label={t("admin.candidates.filter.stage")}>
             <SelectValue>

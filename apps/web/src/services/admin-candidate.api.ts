@@ -142,6 +142,9 @@ export interface CandidateListParams {
   stage?: Stage | undefined;
   jobId?: string | undefined;
   experienceId?: string | undefined;
+  /** Years of experience range (inclusive) on candidates.experienceYears. */
+  experienceMin?: number | undefined;
+  experienceMax?: number | undefined;
   search?: string | undefined;
   hiredAtFrom?: string | undefined;
   hiredAtTo?: string | undefined;
@@ -189,6 +192,8 @@ async function getCandidates(params: CandidateListParams = {}): Promise<Candidat
   if (status) query.set("status", UI_TO_API[status]);
   if (params.jobId) query.set("jobId", params.jobId);
   if (params.experienceId) query.set("experienceId", params.experienceId);
+  if (params.experienceMin !== undefined) query.set("experienceMin", String(params.experienceMin));
+  if (params.experienceMax !== undefined) query.set("experienceMax", String(params.experienceMax));
   if (params.search) query.set("search", params.search);
   if (params.hiredAtFrom) query.set("hiredAtFrom", params.hiredAtFrom);
   if (params.hiredAtTo) query.set("hiredAtTo", params.hiredAtTo);
