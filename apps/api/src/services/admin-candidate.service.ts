@@ -245,6 +245,13 @@ export class AdminCandidateService extends BaseService {
     else if (query.open) where.jobId = null;
     else where.jobId = { not: null };
     if (query.experienceId?.trim()) where.experienceId = query.experienceId.trim();
+    // Years of experience range (inclusive) on the candidate's own experienceYears column.
+    if (query.experienceMin !== undefined || query.experienceMax !== undefined) {
+      where.experienceYears = {
+        ...(query.experienceMin !== undefined ? { gte: query.experienceMin } : {}),
+        ...(query.experienceMax !== undefined ? { lte: query.experienceMax } : {}),
+      };
+    }
     if (query.status && candidateStatuses.includes(query.status)) where.status = query.status;
     if (query.hiredAtFrom || query.hiredAtTo) {
       where.status = "HIRED";

@@ -365,6 +365,13 @@ const dict = {
   "admin.candidates.col.applied": { vi: "Ngày nộp", en: "Applied" },
   "admin.candidates.filter.job": { vi: "Vị trí", en: "Position" },
   "admin.candidates.filter.experience": { vi: "Kinh nghiệm", en: "Experience" },
+  "admin.candidates.filter.experienceFrom": { vi: "Từ", en: "From" },
+  "admin.candidates.filter.experienceTo": { vi: "Đến", en: "To" },
+  "admin.candidates.filter.years": { vi: "năm", en: "yrs" },
+  "admin.candidates.filter.experienceInvalid": {
+    vi: "Nhập số năm từ 0 đến 60 (ví dụ 0.5, 1, 2); \"Từ\" không lớn hơn \"Đến\".",
+    en: "Enter years from 0 to 60 (e.g. 0.5, 1, 2); \"From\" must not exceed \"To\".",
+  },
   "admin.candidates.filter.stage": { vi: "Giai đoạn", en: "Stage" },
   "admin.candidates.profile": { vi: "Hồ sơ ứng viên", en: "Candidate profile" },
   "admin.candidates.cv": { vi: "Tệp CV", en: "CV file" },

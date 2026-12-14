@@ -20,6 +20,9 @@ export interface AdminCandidateFilterQuery {
   status?: AdminCandidateStatus;
   jobId?: string;
   experienceId?: string;
+  /** Years of experience range on candidates.experienceYears (inclusive); either may be omitted. */
+  experienceMin?: number;
+  experienceMax?: number;
   search?: string;
   hiredAtFrom?: string;
   hiredAtTo?: string;

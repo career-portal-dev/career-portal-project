@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { EXPERIENCE_YEARS_MAX, parseExperienceYears } from "@career-portal/types";
 import { adminCandidateService } from "../services/admin-candidate.service";
 import {
   candidateExternalStatuses,
@@ -40,6 +41,19 @@ function parsePositiveInteger(value: unknown, field: string): number | undefined
     throw new Error(`${field} must be a positive integer`);
   }
   return parsed;
+}
+
+/** Thrown for an invalid experience range; answered with a 400. */
+class ExperienceRangeError extends Error {}
+
+/** Optional years-of-experience bound from the query string (0 to EXPERIENCE_YEARS_MAX). */
+function parseExperienceBound(value: unknown, field: string): number | undefined {
+  if (value === undefined || value === "") return undefined;
+  const years = parseExperienceYears(value);
+  if (years === null) {
+    throw new ExperienceRangeError(`${field} must be a number from 0 to ${EXPERIENCE_YEARS_MAX}`);
+  }
+  return years;
 }
 
 export class AdminCandidateController {
@@ -157,10 +171,19 @@ export class AdminCandidateController {
         status: rawStatus as AdminCandidateStatus | undefined,
         jobId: req.query.jobId as string | undefined,
         experienceId: req.query.experienceId as string | undefined,
+        experienceMin: parseExperienceBound(req.query.experienceMin, "experienceMin"),
+        experienceMax: parseExperienceBound(req.query.experienceMax, "experienceMax"),
         search: req.query.search as string | undefined,
         hiredAtFrom: req.query.hiredAtFrom as string | undefined,
         hiredAtTo: req.query.hiredAtTo as string | undefined,
       };
+      if (
+        query.experienceMin !== undefined &&
+        query.experienceMax !== undefined &&
+        query.experienceMin > query.experienceMax
+      ) {
+        throw new ExperienceRangeError("experienceMin must not be greater than experienceMax");
+      }
       const result = await adminCandidateService.findMany(query);
 
       return res.json({
@@ -174,7 +197,7 @@ export class AdminCandidateController {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to fetch candidates";
-      if (message.includes("must be a positive integer")) {
+      if (message.includes("must be a positive integer") || error instanceof ExperienceRangeError) {
         return res.status(400).json({ success: false, error: message });
       }
       console.error("GET /api/admin/candidates error:", error);
