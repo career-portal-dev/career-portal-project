@@ -1,5 +1,11 @@
 import type { Request, Response } from "express";
-import { HrisCandidateQuerySchema, HrisPositionSyncSchema, HrisRequisitionSyncSchema } from "@career-portal/types";
+import {
+  HrisCandidateQuerySchema,
+  HrisCandidateStatusSyncSchema,
+  HrisPositionSyncSchema,
+  HrisRequisitionSyncSchema,
+} from "@career-portal/types";
+import { hrisCandidateStatusSyncService } from "../services/hris-candidate-status-sync.service";
 import { hrisCandidateExportService } from "../services/hris-candidate-export.service";
 import { hrisPositionSyncService } from "../services/hris-position-sync.service";
 import { hrisRequisitionSyncService } from "../services/hris-requisition-sync.service";
@@ -49,6 +55,34 @@ export const hrisIntegrationController = {
     } catch (error) {
       console.error("POST /api/integrations/hris/requisitions/sync error:", error);
       return res.status(500).json({ success: false, code: "INTERNAL_ERROR", error: "Failed to sync requisitions" });
+    }
+  },
+
+  /**
+   * POST /api/integrations/hris/candidates/connection-status/sync — candidate codes HRIS has
+   * received; each one found gets Trạng thái kết nối API = Thành công.
+   */
+  async syncCandidateConnectionStatus(req: Request, res: Response) {
+    const validation = HrisCandidateStatusSyncSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        code: "VALIDATION_ERROR",
+        error: validation.error.issues[0]?.message ?? "Invalid request body",
+      });
+    }
+    try {
+      const summary = await hrisCandidateStatusSyncService.markConnected(validation.data.items);
+      console.info(
+        `[integrations] candidate connection status by ${req.integrationClient?.clientId ?? "unknown"} from ${req.ip}: ` +
+          `total ${summary.total}, updated ${summary.updated}, unchanged ${summary.unchanged}, failed ${summary.failed}`,
+      );
+      return res.json({ success: true, data: summary });
+    } catch (error) {
+      console.error("POST /api/integrations/hris/candidates/connection-status/sync error:", error);
+      return res
+        .status(500)
+        .json({ success: false, code: "INTERNAL_ERROR", error: "Failed to update candidate connection status" });
     }
   },
 

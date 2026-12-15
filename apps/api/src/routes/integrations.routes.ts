@@ -40,6 +40,15 @@ integrationsRoutes.get(
   hrisIntegrationController.listCandidates,
 );
 
+// HRIS sends the codes of candidates it has received (up to 5000): each found one gets
+// Trạng thái kết nối API = Thành công.
+integrationsRoutes.post(
+  "/hris/candidates/connection-status/sync",
+  requireIntegrationToken("candidates:write"),
+  express.json({ limit: "2mb" }),
+  hrisIntegrationController.syncCandidateConnectionStatus,
+);
+
 // Body parser errors as JSON instead of Express's HTML error page.
 integrationsRoutes.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
   const type = typeof error === "object" && error !== null && "type" in error ? error.type : undefined;

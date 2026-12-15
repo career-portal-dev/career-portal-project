@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 
 /** Scopes an integration client can be granted. */
-export const INTEGRATION_SCOPES = ["positions:write", "requisitions:write", "candidates:read"] as const;
+export const INTEGRATION_SCOPES = [
+  "positions:write",
+  "requisitions:write",
+  "candidates:read",
+  "candidates:write",
+] as const;
 export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number];
 
 const INTEGRATION_TOKEN_PURPOSE = "integration";

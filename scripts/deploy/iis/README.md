@@ -142,6 +142,8 @@ HRIS gọi API của website để đẩy dữ liệu sang (đối chiếu theo 
   cập nhật theo HRIS (tên, Vị trí, hạn, trạng thái); chỉnh sửa trên trang admin sẽ bị ghi đè ở lần đồng bộ sau.
   API không xóa phiếu nào.
 - **Ứng viên → HRIS**: HRIS lấy danh sách ứng viên theo khoảng Ngày nộp, từng trang. API chỉ đọc.
+- **Trạng thái kết nối API**: HRIS gửi mã các ứng viên đã nhận; ứng viên có mã đó được cập nhật
+  Trạng thái kết nối API = **Thành công**. API không đổi gì khác.
 
 ### Bật tích hợp
 
@@ -165,14 +167,14 @@ Thay `https://career.example.com` bằng địa chỉ website; `/api` là tên �
 ```bash
 curl -X POST https://career.example.com/api/integrations/oauth/token \
   -u "hris:<client_secret>" \
-  -d "grant_type=client_credentials&scope=positions:write requisitions:write candidates:read"
+  -d "grant_type=client_credentials&scope=positions:write requisitions:write candidates:read candidates:write"
 ```
 
 ```json
-{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write requisitions:write candidates:read" }
+{ "access_token": "eyJ...", "token_type": "Bearer", "expires_in": 3600, "scope": "positions:write requisitions:write candidates:read candidates:write" }
 ```
 
-Không gửi `scope` thì token có đủ ba scope. Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
+Không gửi `scope` thì token có đủ bốn scope. Có thể gửi `client_id` / `client_secret` trong body thay cho Basic auth. Token hết hạn sau `expires_in` giây: lấy token mới, không có refresh token.
 
 **2. Đồng bộ Chức danh** (gửi cả danh mục, tối đa 5000 dòng, body tối đa 2 MB):
 
@@ -292,12 +294,47 @@ curl "https://career.example.com/api/integrations/hris/candidates?fromDate=2026-
 | `cvUrl` | Link tải file CV (GET, không cần token); `null` nếu ứng viên không có CV |
 | `job` | Tin ứng tuyển: `code`, `title`, mã Vị trí, Ngành nghề, Hình thức, Mức lương, Nơi làm việc và mã Đề xuất tuyển dụng; `null` nếu không gắn tin |
 
+**5. Cập nhật Trạng thái kết nối API của Ứng viên** (scope `candidates:write`, tối đa 5000 mã, body tối đa 2 MB):
+
+```bash
+curl -X POST https://career.example.com/api/integrations/hris/candidates/connection-status/sync \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"code":"CAND-1796633373633"},{"code":"CAND-1796372414050"}]}'
+```
+
+- `code` (bắt buộc): mã ứng viên như API số 4 trả về (trường `code`), tối đa 100 ký tự, phân biệt hoa thường;
+  khoảng trắng ở đầu và cuối được bỏ qua.
+- Mã có trong danh sách ứng viên: Trạng thái kết nối API chuyển thành **Thành công**. Mã không có: dòng đó lỗi, các dòng khác vẫn được xử lý.
+- API chỉ chuyển sang **Thành công**, không đặt lại về trống hay Thất bại; không đổi trạng thái xử lý hay dữ liệu khác của ứng viên.
+- Kết quả xem ở trang admin **Ứng viên**, cột Trạng thái kết nối API.
+  Người cập nhật cuối của ứng viên được ghi là `hris_sync`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "total": 4, "updated": 1, "unchanged": 1, "failed": 2,
+    "results": [
+      { "code": "CAND-1796633373633", "status": "updated" },
+      { "code": "CAND-1796372414050", "status": "unchanged" },
+      { "code": "CAND-0000", "status": "failed", "reason": "CANDIDATE_NOT_FOUND" },
+      { "code": "CAND-1796633373633", "status": "failed", "reason": "DUPLICATE_IN_REQUEST" }
+    ]
+  }
+}
+```
+
+`updated`: đã chuyển thành Thành công; `unchanged`: đã là Thành công từ trước. Lỗi từng dòng (`reason`): `INVALID_CODE`
+(mã trống hoặc quá 100 ký tự), `DUPLICATE_IN_REQUEST`, `CANDIDATE_NOT_FOUND` (không có ứng viên mã này, hoặc ứng viên đã bị xóa).
+Gửi lại cùng danh sách bao nhiêu lần cũng cho kết quả như nhau.
+
 | HTTP | `error` / `code` | Ý nghĩa |
 | --- | --- | --- |
 | 400 | `unsupported_grant_type`, `invalid_scope` | Sai `grant_type` / `scope` khi lấy token |
 | 401 | `invalid_client` | Sai client id / secret |
 | 401 | `invalid_request`, `invalid_token` | Thiếu, sai hoặc hết hạn access token |
-| 403 | `insufficient_scope` | Token không có scope cần cho API (`positions:write` / `requisitions:write` / `candidates:read`) |
+| 403 | `insufficient_scope` | Token không có scope cần cho API (`positions:write` / `requisitions:write` / `candidates:read` / `candidates:write`) |
 | 429 | `slow_down` | Sai client 10 lần trong 1 phút từ cùng IP; chờ `Retry-After` giây |
 | 503 | `temporarily_unavailable` | Server chưa cấu hình `HRIS_CLIENT_ID` / `HRIS_CLIENT_SECRET` |
 | 400 | `VALIDATION_ERROR` | Body sai định dạng: không có `items`, rỗng, hoặc quá 5000 dòng; hoặc tham số lấy ứng viên sai (ngày, `page`, `pageSize`) |

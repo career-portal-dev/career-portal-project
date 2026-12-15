@@ -116,6 +116,32 @@ export function parseHrisRequisition(
   return { ok: true, value: { code, name, positionCode, deadline, status } };
 }
 
+/** Max candidate codes in one connection-status sync call. */
+export const HRIS_CANDIDATE_STATUS_SYNC_MAX_ITEMS = 5000;
+
+/** Request body of POST /api/integrations/hris/candidates/connection-status/sync. */
+export const HrisCandidateStatusSyncSchema = hrisBatchSchema(HRIS_CANDIDATE_STATUS_SYNC_MAX_ITEMS, "candidate");
+
+/** Candidate codes are free text on the website (e.g. "CAND-1796633373633", "c-008"), up to 100 characters. */
+const CANDIDATE_CODE_MAX_LENGTH = 100;
+
+/** One row of a connection-status sync: `{ "code": "<candidate code>" }`. */
+export function parseHrisCandidateCode(
+  row: Record<string, unknown>,
+): { ok: true; code: string } | { ok: false; code: string; reason: "INVALID_CODE" } {
+  const { code: rawCode } = row as { code?: unknown };
+  const code = typeof rawCode === "string" ? rawCode.trim() : "";
+  if (!code || code.length > CANDIDATE_CODE_MAX_LENGTH) return { ok: false, code, reason: "INVALID_CODE" };
+  return { ok: true, code };
+}
+
+export type HrisCandidateStatusSyncResult = {
+  code: string;
+  /** updated: set to Thành công; unchanged: already Thành công; failed: see reason. */
+  status: "updated" | "unchanged" | "failed";
+  reason?: "INVALID_CODE" | "DUPLICATE_IN_REQUEST" | "CANDIDATE_NOT_FOUND";
+};
+
 /** Max candidates in one page of GET /api/integrations/hris/candidates. */
 export const HRIS_CANDIDATE_PAGE_SIZE_MAX = 1000;
 const HRIS_CANDIDATE_PAGE_SIZE_DEFAULT = 100;
