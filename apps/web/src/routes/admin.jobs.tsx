@@ -305,7 +305,7 @@ function LocationsField({
     <div className="space-y-2">
       <Label>{t("admin.jobs.field.locations")}</Label>
       <p className="text-xs text-muted-foreground">{t("admin.jobs.field.locationsHint")}</p>
-      <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
+      <div className="grid gap-2 rounded-md border border-border p-3">
         {options.map((entry) => {
           return (
             <label key={entry.id} className="flex items-start gap-2 text-sm">
