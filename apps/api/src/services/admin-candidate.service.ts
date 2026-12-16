@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "@career-portal/database";
+import { EXPERIENCE_YEARS_FIELD_ID } from "@career-portal/types";
 import { UPLOAD_DIR } from "../middleware/upload";
 import {
   BaseService,
@@ -251,6 +252,18 @@ export class AdminCandidateService extends BaseService {
         ...(query.experienceMin !== undefined ? { gte: query.experienceMin } : {}),
         ...(query.experienceMax !== undefined ? { lte: query.experienceMax } : {}),
       };
+      // The column defaults to 0, so a blank answer looks like "0 years". Keep a 0 only when
+      // the candidate actually answered it (older applications stored answers as text).
+      const answerPath = [EXPERIENCE_YEARS_FIELD_ID];
+      where.AND = [
+        {
+          OR: [
+            { experienceYears: { gt: 0 } },
+            { formData: { path: answerPath, gte: 0 } },
+            { formData: { path: answerPath, equals: "0" } },
+          ],
+        },
+      ];
     }
     if (query.status && candidateStatuses.includes(query.status)) where.status = query.status;
     if (query.hiredAtFrom || query.hiredAtTo) {
