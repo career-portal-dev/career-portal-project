@@ -584,7 +584,7 @@ function AdminCandidatesPage() {
           />
         </TabsContent>
         <TabsContent value="applicants" className="flex min-h-0 flex-1 flex-col space-y-3.5 overflow-hidden">
-      <div className="grid shrink-0 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(15rem,1.1fr)_minmax(0,1fr)]">
+      <div className="grid shrink-0 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(17rem,1.3fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 items-center gap-2 rounded-md border border-input bg-card px-3">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Input
@@ -622,7 +622,7 @@ function AdminCandidatesPage() {
               ? t("admin.candidates.filter.experienceInvalid")
               : t("admin.candidates.filter.experience")
           }
-          className={`flex h-9 min-w-0 items-center gap-1 rounded-md border bg-card px-3 text-sm shadow-xs ${
+          className={`flex h-9 min-w-0 items-center gap-1.5 rounded-md border bg-card px-3 text-sm shadow-xs ${
             experienceInvalid ? "border-destructive" : "border-input"
           }`}
         >
@@ -631,10 +631,9 @@ function AdminCandidatesPage() {
             className="h-4 w-4 shrink-0 text-muted-foreground 2xl:hidden"
             aria-hidden
           />
-          <span className="hidden min-w-0 flex-1 truncate text-muted-foreground 2xl:block">
+          <span className="hidden shrink-0 text-muted-foreground 2xl:block">
             {t("admin.candidates.filter.experience")}
           </span>
-          <span className="flex-1 2xl:hidden" />
           <Input
             inputMode="decimal"
             value={experienceFromText}
@@ -642,7 +641,7 @@ function AdminCandidatesPage() {
             placeholder={t("admin.candidates.filter.experienceFrom")}
             aria-label={`${t("admin.candidates.filter.experience")} — ${t("admin.candidates.filter.experienceFrom")}`}
             aria-invalid={experienceFrom === null || undefined}
-            className="h-7 w-14 shrink-0 rounded-sm border-0 bg-muted/60 px-1 text-center shadow-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-7 w-auto min-w-14 flex-1 basis-0 rounded-sm border-0 bg-muted/60 px-1 text-center shadow-none focus-visible:ring-1 focus-visible:ring-ring"
           />
           <span className="shrink-0 text-muted-foreground">–</span>
           <Input
@@ -652,7 +651,7 @@ function AdminCandidatesPage() {
             placeholder={t("admin.candidates.filter.experienceTo")}
             aria-label={`${t("admin.candidates.filter.experience")} — ${t("admin.candidates.filter.experienceTo")}`}
             aria-invalid={experienceTo === null || undefined}
-            className="h-7 w-14 shrink-0 rounded-sm border-0 bg-muted/60 px-1 text-center shadow-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-7 w-auto min-w-14 flex-1 basis-0 rounded-sm border-0 bg-muted/60 px-1 text-center shadow-none focus-visible:ring-1 focus-visible:ring-ring"
           />
           <span className="shrink-0 text-xs text-muted-foreground">
             {t("admin.candidates.filter.years")}
