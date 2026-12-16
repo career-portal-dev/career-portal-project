@@ -67,6 +67,10 @@ export function CandidateFormFields({
       const item = educations.find((entry) => entry.code === text);
       return item ? `${tr(item.label)} (${text})` : text;
     }
+    if (field.type === "date") {
+      // Stored as YYYY-MM-DD, shown as DD/MM/YYYY.
+      return text.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
+    }
     if ((field.type === "select" || field.type === "radio") && text) {
       const option = field.options?.find((item) => item.en === text || item.vi === text);
       return option ? tr(option) : text;

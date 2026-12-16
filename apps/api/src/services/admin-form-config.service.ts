@@ -15,7 +15,7 @@ export type FormFieldDto = {
   options?: Localized[];
   /** Hidden fields are kept in the configuration but not shown on the apply form. */
   hidden?: boolean;
-  /** Fixed HRIS field (experience, gender): only `required` and `hidden` can change. */
+  /** Fixed candidate field (see LOCKED_FORM_FIELDS): only `required` and `hidden` can change. */
   locked?: boolean;
 };
 

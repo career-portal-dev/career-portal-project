@@ -173,6 +173,10 @@ model Candidate {
   experienceYears Decimal        @default(0) @db.Decimal(4, 2)
   /// Gender from the apply form (HRIS `Gender` enum); null when not given.
   gender          Gender?
+  /// Citizen ID (CCCD/CMND) or passport number from the apply form; null when not given.
+  idNumber        String?        @db.VarChar(20)
+  /// Date of birth from the apply form; null when not given.
+  dateOfBirth     DateTime?      @db.Date
   status          CandidateStatus @default(NEW)
   /// External result: SUCCESS = "Thành công", FAILED = "Thất bại"; null when not set yet.
   externalStatus  CandidateExternalStatus? @map("externalstatus")

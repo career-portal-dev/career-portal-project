@@ -11,12 +11,16 @@ import { db } from "@career-portal/database";
 import {
   ApplyJobSchema,
   ContactSchema,
+  DATE_OF_BIRTH_FIELD_ID,
   EXPERIENCE_YEARS_FIELD_ID,
   EXPERIENCE_YEARS_MAX,
   GENDER_FIELD_ID,
+  ID_NUMBER_FIELD_ID,
   OpenApplicationSchema,
+  parseDateOfBirth,
   parseExperienceYears,
   parseGender,
+  parseIdNumber,
 } from "@career-portal/types";
 import { adminJobsRoutes } from "./routes/admin-jobs.routes";
 import { adminRequisitionRoutes } from "./routes/admin-requisitions.routes";
@@ -134,6 +138,16 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
         invalid: `Years of experience must be a number from 0 to ${EXPERIENCE_YEARS_MAX}`,
       },
       { id: GENDER_FIELD_ID, parse: parseGender, invalid: "Gender must be Male or Female" },
+      {
+        id: ID_NUMBER_FIELD_ID,
+        parse: parseIdNumber,
+        invalid: "Citizen ID / passport must be 12 digits, or 6 to 9 letters and digits",
+      },
+      {
+        id: DATE_OF_BIRTH_FIELD_ID,
+        parse: parseDateOfBirth,
+        invalid: "Date of birth must be a valid past date (YYYY-MM-DD)",
+      },
     ];
     for (const check of lockedChecks) {
       const field = formFields.find((item) => item.id === check.id);
@@ -214,6 +228,9 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
       });
     }
 
+    const idNumber = parseIdNumber(answers[ID_NUMBER_FIELD_ID]);
+    const dateOfBirth = parseDateOfBirth(answers[DATE_OF_BIRTH_FIELD_ID]);
+
     const candidate = await db.$transaction(async (tx) => {
       const created = await tx.candidate.create({
         data: {
@@ -232,6 +249,8 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
             ? { experienceYears: answers[EXPERIENCE_YEARS_FIELD_ID] }
             : {}),
           gender: parseGender(answers[GENDER_FIELD_ID]),
+          idNumber,
+          dateOfBirth: dateOfBirth ? new Date(`${dateOfBirth}T00:00:00.000Z`) : null,
           educationId,
           usercreate_at: "candidate_public",
         },

@@ -15,13 +15,15 @@ export type Gender = (typeof GENDER_VALUES)[number];
 export const EXPERIENCE_YEARS_FIELD_ID = "experienceYears";
 export const GENDER_FIELD_ID = "gender";
 export const EDUCATION_FIELD_ID = "education";
+export const ID_NUMBER_FIELD_ID = "idNumber";
+export const DATE_OF_BIRTH_FIELD_ID = "dateOfBirth";
 
 /** Upper bound for years of experience, to reject typos such as 2020. */
 export const EXPERIENCE_YEARS_MAX = 60;
 
 export type LockedFormFieldDefinition = {
   id: string;
-  type: "text" | "email" | "tel" | "textarea" | "number" | "radio" | "education" | "file";
+  type: "text" | "email" | "tel" | "textarea" | "number" | "date" | "radio" | "education" | "file";
   label: LocalizedText;
   placeholder?: LocalizedText;
   fullWidth: boolean;
@@ -44,6 +46,8 @@ export type LockedFormFieldDefinition = {
    * and its hidden / required choices, instead of a second one being added.
    */
   adoptType?: string;
+  /** Like `adoptType`, for a text or number question whose label (vi or en) matches. */
+  adoptLabel?: RegExp;
 };
 
 export const LOCKED_FORM_FIELDS: readonly LockedFormFieldDefinition[] = [
@@ -86,6 +90,28 @@ export const LOCKED_FORM_FIELDS: readonly LockedFormFieldDefinition[] = [
     section: "profile",
     canHide: true,
     required: "never",
+  },
+  {
+    // The answer is an ISO date (YYYY-MM-DD).
+    id: DATE_OF_BIRTH_FIELD_ID,
+    type: "date",
+    label: { vi: "Ngày sinh", en: "Date of birth" },
+    fullWidth: false,
+    section: "profile",
+    canHide: true,
+    required: "admin",
+  },
+  {
+    id: ID_NUMBER_FIELD_ID,
+    type: "text",
+    label: { vi: "CCCD/Hộ chiếu", en: "Citizen ID / Passport" },
+    fullWidth: false,
+    maxLength: 20,
+    section: "profile",
+    canHide: true,
+    required: "admin",
+    // Keep in sync with the 20261216000000 migration, which moves the earlier answers.
+    adoptLabel: /cccd|cmnd|căn cước|hộ chiếu|passport|id ?number/i,
   },
   {
     id: EXPERIENCE_YEARS_FIELD_ID,
@@ -185,11 +211,9 @@ export function withLockedFormFields<F extends FieldLike, S extends SectionLike<
       });
     }
     if (found) continue;
-    if (definition.adoptType) {
+    if (definition.adoptType || definition.adoptLabel) {
       for (const section of next) {
-        const index = section.fields.findIndex(
-          (field) => (field as { type?: unknown }).type === definition.adoptType,
-        );
+        const index = section.fields.findIndex((field) => isAdoptable(definition, field));
         if (index < 0) continue;
         const adopted = section.fields[index]!;
         section.fields[index] = lockedField<F>(definition, adopted.required === true, adopted.hidden === true);
@@ -205,6 +229,17 @@ export function withLockedFormFields<F extends FieldLike, S extends SectionLike<
     if (target) target.fields.push(lockedField<F>(definition, false, false));
   }
   return next;
+}
+
+/** True for a question an admin added earlier that stands for this fixed field. */
+function isAdoptable(definition: LockedFormFieldDefinition, field: FieldLike): boolean {
+  const { type, label } = field as { type?: unknown; label?: Partial<LocalizedText> };
+  if (definition.adoptType && type === definition.adoptType) return true;
+  if (!definition.adoptLabel || getLockedFormField(field.id)) return false;
+  return (
+    (type === "text" || type === "number") &&
+    definition.adoptLabel.test(`${label?.vi ?? ""} ${label?.en ?? ""}`)
+  );
 }
 
 function lockedField<F>(
@@ -251,4 +286,37 @@ export function parseGender(value: unknown): Gender | null {
   if (text === "male" || text === "nam") return "Male";
   if (text === "female" || text === "nữ" || text === "nu") return "Female";
   return null;
+}
+
+/**
+ * Parses a citizen ID or passport number: 12 digits (CCCD), or 6 to 9 letters and digits
+ * (CMND, passport). Spaces, dots and dashes are dropped and letters upper-cased. Returns null
+ * when the value is empty or invalid.
+ */
+export function parseIdNumber(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/[\s.-]/g, "").toUpperCase();
+  return /^(\d{12}|[A-Z0-9]{6,9})$/.test(text) ? text : null;
+}
+
+/** Earliest accepted date of birth, to reject typos such as 0199. */
+export const DATE_OF_BIRTH_MIN = "1900-01-01";
+
+/** Today in Vietnam (UTC+7), YYYY-MM-DD: the latest accepted date of birth. */
+export function dateOfBirthMax(): string {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * Parses a date of birth: a real calendar date written YYYY-MM-DD, from DATE_OF_BIRTH_MIN to
+ * today. Returns null when the value is empty or invalid.
+ */
+export function parseDateOfBirth(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00.000Z`);
+  // An impossible day such as 2000-02-31 is invalid or rolls over to another date.
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) return null;
+  return text >= DATE_OF_BIRTH_MIN && text <= dateOfBirthMax() ? text : null;
 }
