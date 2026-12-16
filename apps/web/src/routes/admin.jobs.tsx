@@ -308,12 +308,13 @@ function LocationsField({
       <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
         {options.map((entry) => {
           return (
-            <label key={entry.id} className="flex items-center gap-2 text-sm">
+            <label key={entry.id} className="flex items-start gap-2 text-sm">
               <Checkbox
+                className="mt-0.5 shrink-0"
                 checked={selected.has(entry.id)}
                 onCheckedChange={(checked) => toggle(entry.id, checked === true)}
               />
-              <span className="truncate">{tr(entry.label)}</span>
+              <span className="min-w-0 break-words">{tr(entry.label)}</span>
             </label>
           );
         })}
