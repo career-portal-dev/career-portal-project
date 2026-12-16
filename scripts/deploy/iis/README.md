@@ -263,7 +263,8 @@ curl "https://career.example.com/api/integrations/hris/candidates?fromDate=2026-
       {
         "code": "CAND-1796633373633",
         "name": "Nguyễn Văn A", "email": "a@example.com", "phone": "0901234567",
-        "address": null, "gender": "Male", "currentCompany": null,
+        "address": null, "gender": "Male", "idNumber": "079095001234", "dateOfBirth": "1995-03-08",
+        "currentCompany": null,
         "experienceYears": 2.5, "experienceCode": "1-3-years", "educationCode": "university",
         "status": "NEW", "externalStatus": null,
         "appliedAt": "2026-12-05T03:15:00.000Z", "hiredAt": null,
@@ -285,6 +286,8 @@ curl "https://career.example.com/api/integrations/hris/candidates?fromDate=2026-
 | --- | --- |
 | `code` | Mã ứng viên |
 | `gender` | `Male`, `Female` hoặc `null` |
+| `idNumber` | CCCD/CMND (12 hoặc 9 chữ số) hoặc số hộ chiếu, dạng chuỗi (giữ số 0 ở đầu), không có dấu cách; `null` nếu ứng viên không khai |
+| `dateOfBirth` | Ngày sinh `YYYY-MM-DD`; `null` nếu ứng viên không khai |
 | `experienceYears` | Số năm kinh nghiệm (số thập phân, ví dụ `0.5`) |
 | `experienceCode`, `educationCode` | Mã trong Danh mục > Kinh nghiệm, Trình độ học vấn |
 | `status` | Trạng thái xử lý: `NEW`, `SCREENING`, `INTERVIEW`, `OFFER`, `HIRED`, `REJECTED` |

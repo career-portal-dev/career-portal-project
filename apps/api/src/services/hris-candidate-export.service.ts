@@ -24,6 +24,10 @@ export type HrisCandidate = {
   phone: string;
   address: string | null;
   gender: "Male" | "Female" | null;
+  /** CCCD/CMND or passport number; null when not given. */
+  idNumber: string | null;
+  /** Ngày sinh, YYYY-MM-DD; null when not given. */
+  dateOfBirth: string | null;
   currentCompany: string | null;
   experienceYears: number;
   /** Danh mục > Kinh nghiệm / Trình độ học vấn codes; null when not given. */
@@ -59,6 +63,8 @@ const CANDIDATE_SELECT = {
   phone: true,
   address: true,
   gender: true,
+  idNumber: true,
+  dateOfBirth: true,
   currentCompany: true,
   experienceYears: true,
   status: true,
@@ -156,6 +162,9 @@ export class HrisCandidateExportService {
         phone: row.phone,
         address: row.address,
         gender: row.gender,
+        idNumber: row.idNumber,
+        // A DATE column: Prisma reads it as midnight UTC, so the UTC day is the stored day.
+        dateOfBirth: row.dateOfBirth?.toISOString().slice(0, 10) ?? null,
         currentCompany: row.currentCompany,
         experienceYears: Number(row.experienceYears),
         experienceCode: row.experienceTaxonomy?.code ?? null,
