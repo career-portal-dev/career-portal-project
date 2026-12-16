@@ -15,7 +15,7 @@ Authorization: Bearer <access_token>      # token có scope candidates:read
 - `fromDate`, `toDate` (bắt buộc, `YYYY-MM-DD`, lấy cả hai ngày, theo giờ Việt Nam UTC+7); `toDate` ≥ `fromDate`.
 - `page` (mặc định 1), `pageSize` (mặc định 100, tối đa 1000). Sắp xếp theo `appliedAt`, rồi `code`.
 - Trả `{ fromDate, toDate, page, pageSize, total, totalPages, items }`.
-- Mỗi ứng viên: thông tin liên hệ, `gender`, `experienceYears`, `experienceCode` / `educationCode` (mã danh mục),
+- Mỗi ứng viên: thông tin liên hệ, `gender`, `idNumber`, `dateOfBirth` (`YYYY-MM-DD`), `experienceYears`, `experienceCode` / `educationCode` (mã danh mục),
   `status`, `externalStatus`, `appliedAt`, `hiredAt`, `cvFile`, `coverLetter`, và `job` gồm `code`, `title`,
   `positionCode`, `departmentCode`, `workTypeCode`, `salaryCode`, `locationCodes`, `requisitionCode`.
 - Bỏ qua ứng viên đã xóa mềm. Mục danh mục đã xóa mềm vẫn trả mã của nó.
