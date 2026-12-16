@@ -221,9 +221,9 @@ function FieldEditor({
                   <SelectValue>{tr(fieldTypeLabels[field.type])}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {/* "Trình độ học vấn" is a fixed field now: not offered for new questions. */}
+                  {/* Types only fixed fields use are not offered for new questions. */}
                   {fieldTypes
-                    .filter((type) => type !== "education" || field.type === "education")
+                    .filter((type) => (type !== "education" && type !== "date") || field.type === type)
                     .map((type) => (
                       <SelectItem key={type} value={type}>
                         {tr(fieldTypeLabels[type])}
@@ -385,7 +385,7 @@ function FieldEditor({
 /**
  * Editor of a fixed field (one that maps onto the candidate record): shows its fixed label,
  * type and options read-only and cannot be deleted. Admins can show or hide it, and make it
- * required where its definition allows (work experience, gender).
+ * required where its definition allows (see LOCKED_FORM_FIELDS).
  */
 function LockedFieldEditor({
   field,

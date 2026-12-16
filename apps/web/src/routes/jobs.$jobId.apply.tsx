@@ -1,7 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, FileText, Loader2, UploadCloud, X } from "lucide-react";
 import { useRef, useState, type DragEvent } from "react";
-import { EXPERIENCE_YEARS_FIELD_ID, GENDER_FIELD_ID, parseExperienceYears, parseGender } from "@career-portal/types";
+import {
+  DATE_OF_BIRTH_FIELD_ID,
+  DATE_OF_BIRTH_MIN,
+  dateOfBirthMax,
+  EXPERIENCE_YEARS_FIELD_ID,
+  GENDER_FIELD_ID,
+  ID_NUMBER_FIELD_ID,
+  parseDateOfBirth,
+  parseExperienceYears,
+  parseGender,
+  parseIdNumber,
+} from "@career-portal/types";
 
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
@@ -19,7 +30,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { resolveFormSections, useFormConfig, type FormField } from "@/lib/form-config";
 import { useTaxonomies } from "@/lib/taxonomy-store";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type Localized } from "@/lib/i18n";
 import { fetchPublicJob, submitJobApplication, type JobApplicationPayload } from "@/services/jobs.api";
 import { ApiError } from "@/lib/api/request";
 import { createDynamicRouteMeta } from "@/lib/route-meta";
@@ -40,6 +51,35 @@ export const Route = createFileRoute("/jobs/$jobId/apply")({
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ACCEPTED = [".pdf", ".doc", ".docx"];
+
+/** Fixed fields with their own format: how an answer is read and the message when it is invalid. */
+const FIXED_FIELD_FORMATS: Record<
+  string,
+  { parse: (value: unknown) => string | number | null; error: Localized }
+> = {
+  [EXPERIENCE_YEARS_FIELD_ID]: {
+    parse: parseExperienceYears,
+    error: {
+      vi: "Nhập số năm kinh nghiệm từ 0 đến 60, ví dụ 0, 0.5, 1, 2.",
+      en: "Enter years of experience from 0 to 60, e.g. 0, 0.5, 1, 2.",
+    },
+  },
+  [GENDER_FIELD_ID]: {
+    parse: parseGender,
+    error: { vi: "Vui lòng chọn Nam hoặc Nữ.", en: "Please choose Male or Female." },
+  },
+  [ID_NUMBER_FIELD_ID]: {
+    parse: parseIdNumber,
+    error: {
+      vi: "Nhập CCCD gồm 12 chữ số, hoặc CMND/hộ chiếu gồm 6–9 chữ và số.",
+      en: "Enter a 12-digit citizen ID, or an ID card/passport number of 6–9 letters and digits.",
+    },
+  },
+  [DATE_OF_BIRTH_FIELD_ID]: {
+    parse: parseDateOfBirth,
+    error: { vi: "Ngày sinh không hợp lệ.", en: "Invalid date of birth." },
+  },
+};
 
 function ApplyPage() {
   const { job } = Route.useLoaderData();
@@ -295,6 +335,16 @@ function ApplyPage() {
             placeholder={field.placeholder ? tr(field.placeholder) : undefined}
             onChange={(e) => setValue(e.target.value.replace(/[^\d.,]/g, ""))}
           />
+        ) : field.type === "date" ? (
+          <Input
+            id={field.id}
+            type="date"
+            required={field.required}
+            min={DATE_OF_BIRTH_MIN}
+            max={dateOfBirthMax()}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
         ) : (
           <Input
             id={field.id}
@@ -362,14 +412,10 @@ function ApplyPage() {
         formData[field.id] = file ? file.name : "";
       } else if (field.type === "checkbox") {
         formData[field.id] = checks[field.id] ?? false;
-      } else if (field.id === EXPERIENCE_YEARS_FIELD_ID) {
-        // Fixed HRIS field: sent as a number of years (validated in submit()).
-        const years = parseExperienceYears(values[field.id] ?? "");
-        if (years !== null) formData[field.id] = years;
-      } else if (field.id === GENDER_FIELD_ID) {
-        // Fixed HRIS field: sent as the Gender enum name (Male / Female).
-        const gender = parseGender(values[field.id] ?? "");
-        if (gender) formData[field.id] = gender;
+      } else if (FIXED_FIELD_FORMATS[field.id]) {
+        // Sent in its stored form, left out when blank (validated in submit()).
+        const parsed = FIXED_FIELD_FORMATS[field.id]!.parse(values[field.id] ?? "");
+        if (parsed !== null) formData[field.id] = parsed;
       } else {
         formData[field.id] = values[field.id] ?? "";
       }
@@ -401,11 +447,9 @@ function ApplyPage() {
 
     for (const field of allFields) {
       const text = (values[field.id] ?? "").trim();
-      if (field.id === EXPERIENCE_YEARS_FIELD_ID && text && parseExperienceYears(text) === null) {
-        errors[field.id] = tr({
-          vi: "Nhập số năm kinh nghiệm từ 0 đến 60, ví dụ 0, 0.5, 1, 2.",
-          en: "Enter years of experience from 0 to 60, e.g. 0, 0.5, 1, 2.",
-        });
+      const format = FIXED_FIELD_FORMATS[field.id];
+      if (format && text && format.parse(text) === null) {
+        errors[field.id] = tr(format.error);
         continue;
       }
       if (!field.required) continue;
@@ -451,22 +495,10 @@ function ApplyPage() {
           return;
         }
       }
-      if (
-        error instanceof ApiError &&
-        error.status === 400 &&
-        (error.field === EXPERIENCE_YEARS_FIELD_ID || error.field === GENDER_FIELD_ID)
-      ) {
-        const fieldId = error.field;
-        setFieldErrors((prev) => ({
-          ...prev,
-          [fieldId]:
-            fieldId === GENDER_FIELD_ID
-              ? tr({ vi: "Vui lòng chọn Nam hoặc Nữ.", en: "Please choose Male or Female." })
-              : tr({
-                  vi: "Nhập số năm kinh nghiệm từ 0 đến 60, ví dụ 0, 0.5, 1, 2.",
-                  en: "Enter years of experience from 0 to 60, e.g. 0, 0.5, 1, 2.",
-                }),
-        }));
+      const fixedFieldId = error instanceof ApiError && error.status === 400 ? error.field : undefined;
+      const fixedFormat = fixedFieldId ? FIXED_FIELD_FORMATS[fixedFieldId] : undefined;
+      if (fixedFieldId && fixedFormat) {
+        setFieldErrors((prev) => ({ ...prev, [fixedFieldId]: tr(fixedFormat.error) }));
         return;
       }
       const educationField =

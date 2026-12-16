@@ -120,7 +120,9 @@ export function FormPreview({ config, job }: { config: FormConfig; job: Job }) {
                   ? "email"
                   : field.type === "tel"
                     ? "tel"
-                    : "text"
+                    : field.type === "date"
+                      ? "date"
+                      : "text"
             }
             disabled
             placeholder={field.placeholder ? tr(field.placeholder) : undefined}

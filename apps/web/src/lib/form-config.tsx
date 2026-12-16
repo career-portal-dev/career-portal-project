@@ -19,6 +19,7 @@ export const fieldTypes = [
   "url",
   "textarea",
   "number",
+  "date",
   "select",
   "radio",
   "education",
@@ -34,6 +35,7 @@ export const fieldTypeLabels: Record<FieldType, Localized> = {
   url: { vi: "Đường dẫn", en: "Link / URL" },
   textarea: { vi: "Văn bản dài", en: "Long text" },
   number: { vi: "Số", en: "Number" },
+  date: { vi: "Ngày", en: "Date" },
   select: { vi: "Danh sách chọn", en: "Dropdown" },
   radio: { vi: "Chọn một (radio)", en: "Single choice (radio)" },
   education: { vi: "Trình độ học vấn", en: "Education level" },
@@ -54,7 +56,7 @@ export type FormField = {
   /** Hidden fields stay in the configuration but are not shown on the apply form. */
   hidden?: boolean;
   /**
-   * Fixed HRIS field (work experience, gender): admins can only show/hide it and make it
+   * Fixed candidate field (see LOCKED_FORM_FIELDS): admins can only show/hide it and make it
    * required. Set by `withLockedFormFields`, never by the editor.
    */
   locked?: boolean;
