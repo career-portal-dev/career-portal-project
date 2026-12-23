@@ -167,6 +167,15 @@ app.post("/api/jobs/:jobId/apply", applyCvUpload, async (req, res) => {
       answers[check.id] = parsed;
     }
 
+    // Current location (sent as `address`) and cover letter have their own request fields.
+    const ownFieldValues: Record<string, string | undefined> = { city: address, coverLetter };
+    for (const [id, value] of Object.entries(ownFieldValues)) {
+      const field = formFields.find((item) => item.id === id);
+      if (field && !field.hidden && field.required && !value?.trim()) {
+        return res.status(400).json({ success: false, error: `${id} is required`, field: id });
+      }
+    }
+
     // Education questions: the answer is the code of an education level in Danh mục. The
     // first answered one is also stored in candidates.educationId.
     let educationId: string | null = null;
