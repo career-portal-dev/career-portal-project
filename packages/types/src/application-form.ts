@@ -89,7 +89,7 @@ export const LOCKED_FORM_FIELDS: readonly LockedFormFieldDefinition[] = [
     maxLength: 100,
     section: "profile",
     canHide: true,
-    required: "never",
+    required: "admin",
   },
   {
     // The answer is an ISO date (YYYY-MM-DD).
@@ -168,7 +168,7 @@ export const LOCKED_FORM_FIELDS: readonly LockedFormFieldDefinition[] = [
     maxLength: 1000,
     section: "cv",
     canHide: true,
-    required: "never",
+    required: "admin",
   },
 ];
 
